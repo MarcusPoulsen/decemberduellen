@@ -1,19 +1,32 @@
 # Det Store Juleshow 2026
 
-Et dansk julegameshow til julefrokosten eller en aften med familie og venner. Spil julequiz, musikquiz og små udfordringer, og følg pointene på storskærmen i Decemberræset.
+Et dansk julegameshow til julefrokosten eller en aften med familie og venner. Spil julequiz, musikquiz og julelege, og følg pointene på storskærmen i Decemberræset.
 
-**[Åbn Det Store Juleshow 2026](https://marcuspoulsen.github.io/decemberduellen/)**
+**[Åbn Decemberduellen](https://marcuspoulsen.github.io/decemberduellen/)**
 
-1. Gå til **Opsætning**, vælg op til fire hold og otte spillere i alt, navngiv dem, og gem holdene.
-2. Vælg **Åbn TV-vindue** fra kontrolpulten. Flyt vinduet til den anden skærm, og vælg **Fuldskærm**. Brug samme browser og profil til begge vinduer.
-3. Start spillet under **Afvikling**. Som vært styrer du nedtælling, facit, point og finale. Under **Rediger program** kan du tilpasse spørgsmål, point og rækkefølge.
-4. Vælg **Jeg har ikke buzzere** i Opsætning for at bruge tasterne **1–8**, eller klik på spillerknapperne i almindelige buzzerrunder. Med feltet valgt springer spillet lynrunden med farvesvar over.
+1. Åbn **Opsætning** på værtens PC eller Mac. Vælg op til fire hold og otte spillere.
+2. Vælg **Opret lokale** under **Mobilbuzzere**. Spillerne scanner QR-koden med deres iPhone, åbner Safari og indtaster deres navn. De kan tage en selfie, vælge et billede eller bruge en standardavatar. Fordel spillerne på hold, og klik **Gem hold**.
+3. Vælg **Åbn TV-vindue**, flyt vinduet til den anden skærm, og klik **Fuldskærm** og **Aktivér lyd**. Brug samme browser og profil til vært og TV.
+4. Afspil eventuelt introen, og start fra **Afvikling**. Lokalet låses ved showstart. Spillere, der mister forbindelsen, kan vende tilbage til deres plads. Værten kan også låse op under **Opsætning**.
+5. Klik **Afslut lokale**, når showet er slut. Det lukker spillelokalet og sletter spillernes selfies. Et lokale udløber automatisk efter 12 timer.
 
-Fanen **Guide** viser, hvordan du bygger dit show. Gem hold og hver opgave, når du redigerer. Program og fremdrift gemmes i browserens lokale lager (localStorage) og åbnes igen i samme browserprofil på samme enhed. Musiknumre afspilles manuelt via Spotify. Vælg **Aktivér lyd** i TV-vinduet for at høre julemusikken og finalens lydeffekter. Baggrundsmusikken holder automatisk pause under Musikquiz og vender tilbage i næste del af showet.
+Spillere bruger den røde buzzer i quizzen og vælger mellem fire farver i lynrunden. Ved almindelige buzzerspørgsmål kan værten også klikke på en spiller eller bruge tasterne **1–8**. Værten kan registrere farvesvar manuelt. Ved manuel afvikling uden mobilbuzzer vælges lynrunden i **Opsætning**.
 
-## Lokal udvikling
+Program og fremdrift gemmes i værtens browser. Fortsæt via samme adresse og browserprofil. Mobilbuzzere kræver internet. Spillerbilleder tilpasses i telefonens browser og opbevares i det midlertidige spillelokale. Musikquizzen bruger Spotify-links med manuel afspilning.
 
-Servér repositoryets rod med en lokal HTTP-server, og åbn adressen i din browser. Kør `npm test` med Node.js for at teste pointberegning og spilovergange.
+## Udvikling og udgivelse
+
+- Kør `npm ci`, `npm test` og `npm run dev`. Test lokaler mod den kørende Worker med `npm run test:rooms`.
+- Kør `npm run deploy` for at udgive realtidstjenesten på Cloudflare. Sæt den udgivne HTTPS-origin i `app/room-config.js`, før GitHub Pages-versionen udgives med mobilbuzzere.
+- En separat HTTPS-testversion, inklusive websiden, kan udgives med `npm run deploy -- --name decemberduellen-iphone-preview`.
+
+## Lydeffekter
+
+Buzz, jubel og forkert svar bruger CC0-lyde fra Freesound. [Julemand](https://freesound.org/people/Bollenator/sounds/325180/) · [Bjælder](https://freesound.org/people/se2001/sounds/478601/) · [Gummiand](https://freesound.org/people/Slothfully_So/sounds/685067/) · [Festhorn](https://freesound.org/people/Gimp_Revival/sounds/588570/) · [Jubel](https://freesound.org/people/Stevedrums/sounds/393402/) · [Quizbuzzer](https://freesound.org/people/-Andreas/sounds/650842/)
+
+Spiller 5–8 bruger [Ko af manofham](https://freesound.org/people/manofham/sounds/700378/), [8-bit-powerup af plasterbrain](https://freesound.org/people/plasterbrain/sounds/464908/), [Korkprop af lupums](https://freesound.org/people/lupums/sounds/329885/) og [Træblok af hollandm](https://freesound.org/people/hollandm/sounds/692818/) (CC0).
+
+Kåringslyden bruger en tilpasset udgave af [Victory af celestialghost8](https://opengameart.org/content/victory) (CC0).
 
 ## Skærmbilleder
 

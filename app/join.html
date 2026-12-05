@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="da">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mobilbuzzer · Decemberduellen</title>
+  <link rel="icon" href="assets/nisse.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css?v=mobilbuzzer">
+  <script type="module" src="player.js"></script>
+</head>
+<body>
+  <main class="player-page">
+    <h1>Decemberduellen</h1>
+    <p id="player-status" role="status"></p>
+    <form id="player-join" class="panel">
+      <label>Rumkode<input name="code" maxlength="8" pattern="[A-Za-z0-9]{8}" required autocapitalize="characters" autocomplete="off"></label>
+      <label>Dit navn<input name="name" maxlength="40" required autocomplete="nickname"></label>
+      <button class="primary" type="submit">Deltag</button>
+    </form>
+    <section id="player-controls" class="panel" hidden>
+      <h2 id="player-name"></h2>
+      <div id="player-buttons"></div>
+      <details>
+        <summary>Profilbillede</summary>
+        <p>Din selfie vises på TV under showet.</p>
+        <img id="photo-preview" class="avatar" alt="Dit profilbillede" hidden>
+        <label class="photo-input">Tag en selfie<input type="file" id="take-photo" accept="image/*" capture="user"></label>
+        <label class="photo-input">Vælg et billede<input type="file" id="pick-photo" accept="image/*"></label>
+        <button id="remove-photo" type="button" hidden>Brug standardavatar</button>
+        <p id="photo-status" role="status"></p>
+      </details>
+    </section>
+  </main>
+</body>
+</html>

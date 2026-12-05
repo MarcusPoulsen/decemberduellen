@@ -770,3 +770,47 @@ fieldset:has(input[name="choice-0"]) {
 .buzzer-photo img { display: block; width: clamp(3rem, 8vw, 4.5rem); height: auto; margin: 0 auto; border-radius: .4rem; }
 .buzzer-photo figcaption { font-size: .72rem; margin-top: .2rem; }
 .guide-buzzer { background: #f1e5d0; border-radius: .8rem; padding: 1rem; }
+
+.room-invite {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  align-items: start;
+}
+.room-invite img { max-width: 100%; }
+.room-invite p { margin: 0 0 .45rem; }
+.room-code { letter-spacing: .12em; }
+#mobile-room { margin-bottom: 1rem; }
+.room-invite ul:empty { display: none; }
+
+.player-page {
+  width: min(100% - 2rem, 32rem);
+  margin: 2rem auto;
+}
+.player-page .panel { display: grid; gap: 1rem; }
+.player-page .panel[hidden] { display: none; }
+.player-page h1, .player-page h2 { margin: 0; }
+#player-buttons { display: grid; grid-template-columns: repeat(2, 1fr); gap: .75rem; }
+.phone-buzz, .phone-choice { touch-action: manipulation; font-weight: 800; font-size: 1.3rem; }
+.phone-buzz { grid-column: span 2; min-height: 10rem; background: #ad1d37; color: white; }
+.phone-choice { min-height: 5rem; border: 0; color: #141414; }
+.phone-choice[data-buzzer-color="blue"] { background: #82bfff; }
+.phone-choice[data-buzzer-color="orange"] { background: #ffaf73; }
+.phone-choice[data-buzzer-color="green"] { background: #8ad498; }
+.phone-choice[data-buzzer-color="yellow"] { background: #ffe487; }
+.photo-input { margin: .75rem 0; }
+#photo-preview { width: 7rem; height: 7rem; }
+.emoji-clue { font-size: clamp(2rem, 6vw, 6rem); margin: .2em 0; }
+
+.final-other-players, .intro-players {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .75rem;
+  padding: 0;
+  list-style: none;
+}
+.final-other-players li, .intro-players li { display: flex; align-items: center; gap: .5rem; }
+.intro-icon { width: clamp(5rem, 24vh, 12rem); animation: intro-in .4s ease-out both; }
+@keyframes intro-in { from { opacity: 0; transform: scale(.85); } }
+@media (prefers-reduced-motion: reduce) { .intro-icon { animation: none; } }
