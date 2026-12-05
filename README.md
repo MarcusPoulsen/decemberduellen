@@ -24,6 +24,8 @@ Program og fremdrift gemmes i værtens browser. Fortsæt via samme adresse og br
 
 Buzz, jubel og forkert svar bruger CC0-lyde fra Freesound. [Julemand](https://freesound.org/people/Bollenator/sounds/325180/) · [Bjælder](https://freesound.org/people/se2001/sounds/478601/) · [Gummiand](https://freesound.org/people/Slothfully_So/sounds/685067/) · [Festhorn](https://freesound.org/people/Gimp_Revival/sounds/588570/) · [Jubel](https://freesound.org/people/Stevedrums/sounds/393402/) · [Quizbuzzer](https://freesound.org/people/-Andreas/sounds/650842/)
 
+Spiller 5–8 bruger [Ko af manofham](https://freesound.org/people/manofham/sounds/700378/), [8-bit-powerup af plasterbrain](https://freesound.org/people/plasterbrain/sounds/464908/), [Korkprop af lupums](https://freesound.org/people/lupums/sounds/329885/) og [Træblok af hollandm](https://freesound.org/people/hollandm/sounds/692818/) (CC0).
+
 Kåringslyden bruger en tilpasset udgave af [Victory af celestialghost8](https://opengameart.org/content/victory) (CC0).
 
 ## Skærmbilleder

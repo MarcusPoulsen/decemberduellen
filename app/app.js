@@ -6,7 +6,7 @@ import {
   questionAwards, racePosition, remaining, rememberChoiceResult, rouletteColor, rouletteColors, rouletteDelta, rouletteWheel,
   settleRoulette, spinDuration, standings, submitChoice
 } from './show.js?v=mobilbuzzer';
-import { createShowAudio } from './show-audio.js?v=mobilbuzzer';
+import { createShowAudio } from './show-audio.js?v=otte-buzzere';
 import { createHostRoom } from './host-room.js';
 import { preparePhoto } from './photo.js';
 

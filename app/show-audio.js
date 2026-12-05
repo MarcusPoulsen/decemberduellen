@@ -2,7 +2,8 @@ export function createShowAudio() {
   // Keep this element through TV renders so Safari retains its playback permission.
   const audio = new Audio();
   let enabled = false;
-  const names = ['buzz-1', 'buzz-2', 'buzz-3', 'buzz-4', 'rigtigt', 'forkert', 'finale-retro'];
+  const names = ['buzz-1', 'buzz-2', 'buzz-3', 'buzz-4', 'buzz-5', 'buzz-6', 'buzz-7', 'buzz-8',
+    'rigtigt', 'forkert', 'finale-retro'];
   let context;
   const effects = new Map();
   let currentCue = '';
@@ -10,13 +11,10 @@ export function createShowAudio() {
   return {
     get enabled() { return enabled; },
     effect(name) {
-      const slot = Number(/^buzz-([1-8])$/.exec(name)?.[1]);
-      const pitched = slot >= 5;
-      const buffer = effects.get(pitched ? `buzz-${slot - 4}` : name);
+      const buffer = effects.get(name);
       if (!enabled || !buffer) return;
       const source = context.createBufferSource();
       source.buffer = buffer;
-      if (pitched) source.playbackRate.value = 1.23;
       source.connect(context.destination);
       source.start();
     },
