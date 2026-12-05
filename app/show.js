@@ -6,9 +6,18 @@ export function newShow() {
   };
 }
 
-export function award(show, kind, id, points, { musicQuiz = false, announce = false } = {}) {
+const questionKey = position => `${position.element}:${position.index}`;
+
+export function questionAwards(show, position = show.current) {
+  return position ? show.awards.filter(entry => entry.question === questionKey(position)) : [];
+}
+
+export function award(show, kind, id, points, { musicQuiz = false, announce = false, question = false, game } = {}) {
   if (!Number.isSafeInteger(points) || points < 0) return;
-  show.awards.push({ kind, id, points, ...(musicQuiz ? { musicQuiz } : {}) });
+  show.awards.push({
+    kind, id, points, ...(musicQuiz ? { musicQuiz } : {}), ...(game ? { game } : {}),
+    ...(question && show.current ? { question: questionKey(show.current) } : {})
+  });
   if (announce && points > 0) show.pointPopup = { kind, id, points, until: Date.now() + 3000 };
 }
 
@@ -132,9 +141,11 @@ export function continueShow(show, { rememberRace = true, secondsFor } = {}) {
   }
   const seconds = secondsFor?.(show.pending);
   const result = choiceResult(show, show.pending);
+  const revealed = Boolean(result || questionAwards(show, show.pending).length);
   Object.assign(show, {
-    current: show.pending, pending: null, phase: 'task', revealed: Boolean(result),
-    deadline: !result && seconds > 0 ? Date.now() + seconds * 1000 : null,
+    current: show.pending, pending: null, phase: 'task', revealed,
+    roomRound: (show.roomRound ?? 0) + 1,
+    deadline: !revealed && seconds > 0 ? Date.now() + seconds * 1000 : null,
     pausedMs: null, locks: {}, buzzedTeamId: null, buzzedPlayerId: null,
     choiceResponses: result?.responses ?? [], finaleStart: null, pointPopup: null
   });

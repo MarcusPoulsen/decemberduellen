@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "decemberduellen",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-04-10",
+  "assets": { "directory": "./app", "run_worker_first": ["/rooms/*"] },
+  "durable_objects": {
+    "bindings": [{ "name": "ROOMS", "class_name": "Room" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
+}

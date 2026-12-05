@@ -4,6 +4,8 @@ const choiceQuiz = (id, topic, prompt, choices, correctChoice) =>
   ({ id, topic, prompt, choices, correctChoice, points: 1, seconds: 30 });
 const song = (topic, prompt, answer, track, note) =>
   ({ topic, prompt, answer, link: `https://open.spotify.com/track/${track}`, note, points: 1, seconds: 0 });
+const emojiQuiz = (id, topic, prompt, emojis, answer, explanation) =>
+  ({ id, topic, prompt, emojis, answer, explanation, points: 1, seconds: 30 });
 const karaoke = (id, topic, track, source) => ({
   id, topic, prompt: 'Syng med på skift. Gamemasteren vælger vinderholdet.',
   answer: '', link: `https://open.spotify.com/track/${track}`,
@@ -14,6 +16,8 @@ const challenge
  = (topic, prompt, note, seconds) =>
   ({ topic, prompt, answer: '', note, points: 0, seconds });
 
+const holidayGame = (id, topic, prompt, note, scoring) => ({ id, topic, prompt, note, scoring, points: 1, seconds: 0 });
+
 export const elements = [
   {
     id: 'julequiz', type: 'quiz', name: 'Julequiz',
@@ -23,6 +27,32 @@ export const elements = [
       quiz('Julefilm og julekalendere', 'I hvilket år sendte DR Jul på Slottet første gang?', '1986', 'https://lex.dk/tv-julekalender'),
       quiz('Jul rundt om i verden', 'Hvilken dato fejrer Sverige luciadag?', '13. december', 'https://visitsweden.com/what-to-do/culture-history-and-art/swedish-traditions/christmas/lucia/', true),
       quiz('Juleeventyr', 'Hvem skrev Et juleeventyr med Ebenezer Scrooge?', 'Charles Dickens', 'https://www.youtube.com/watch?v=cTHAN3_P7uE'),
+      { ...quiz('Juletræets oprindelse', 'Fra hvilket land kom skikken med at pynte et juletræ i stuen til Danmark?', 'Tyskland',
+        'https://natmus.dk/historisk-viden/temaer/fester-og-traditioner/jul/jul-i-gamle-dage/juletraeet/'), id: 'julequiz-juletraeets-oprindelse' },
+      { ...quiz('Pyrus', 'Hvem spiller nissen Pyrus i Alletiders Jul?', 'Jan Linnebjerg',
+        'https://lex.dk/Jan_Linnebjerg'), id: 'julequiz-pyrus' },
+      { ...quiz('Familien Stardust', 'Hvad hedder julekalenderen med familien Stardust, hvor Danny lige er kommet hjem fra fængslet?', 'Jul på Vesterbro',
+        'https://nytdesign.mitcfu.dk/MaterialeInfo/?series=Jul+p%C3%A5+Vesterbro'), id: 'julequiz-familien-stardust' },
+      { ...quiz('Love Actually', 'Hvem spiller den britiske premierminister, der danser rundt i Downing Street i Love Actually?', 'Hugh Grant',
+        'https://www.youtube.com/watch?v=NxfkdHO0l3M'), id: 'julequiz-love-actually' },
+      { ...quiz('Julefest med gidseldrama', 'I hvilken film ender politibetjenten John McClane midt i et gidseldrama under en julefest?', 'Die Hard',
+        'https://www.disneyplus.com/browse/entity-efc8250c-aeed-4ab7-a492-07064c826bc1'), id: 'julequiz-die-hard' },
+      { ...quiz('Julemiddag med KFC', 'I hvilket land er friturestegt kylling fra KFC blevet en juletradition?', 'Japan',
+        'https://global.kfc.com/stories/how-kentucky-for-christmas-began-in-japan'), id: 'julequiz-kfc-jul' },
+      { ...quiz('Julemanden ved polarcirklen', 'I hvilket land ligger Rovaniemi, hvor man kan besøge julemanden ved polarcirklen?', 'Finland',
+        'https://www.visitfinland.com/en/articles/meet-santa-claus/'), id: 'julequiz-julemanden-i-rovaniemi' },
+      emojiQuiz("emoji-elf", "Gæt julefilmen på emojis",
+        "Hvilken julefilm viser de her emojis?", "🧝‍♂️ 🎅 🗽 🍝 🍬",
+        "Elf (2003)", "En nisse rejser til New York og spiser spaghetti med slik."),
+      emojiQuiz("emoji-grinch", "Gæt endnu en julefilm på emojis",
+        "Hvilken julefilm viser de her emojis?", "🏔️ 👹 🎄 🥷 🎁",
+        "Grinch / Grinchen / How the Grinch Stole Christmas", "Bor på et bjerg og stjæler julen."),
+      emojiQuiz("emoji-the-julekalender", "Gæt julekalenderen på emojis",
+        "Hvilken julekalender viser de her emojis?", "🧝‍♂️ 🧝‍♂️ 🧝‍♂️ ✈️ 🥔",
+        "The Julekalender", "De tre nisser, flyvemaskinen og kartoffelavlerne."),
+      emojiQuiz("emoji-jesus-og-josefine", "Gæt endnu en julekalender på emojis",
+        "Hvilken julekalender viser de her emojis?", "👧 ✝️ ⏳ 🐪 🎄",
+        "Jesus og Josefine", "Josefine rejser tilbage til Jesu tid."),
       choiceQuiz('julequiz-lillejuleaften', 'Lillejuleaften', 'Hvilken dato er lillejuleaften?',
         ['22. december', '23. december', '24. december', '25. december'], 1),
       choiceQuiz('julequiz-noeddeknaekkeren', 'Nøddeknækkeren', 'Hvem komponerede musikken til balletten Nøddeknækkeren?',
@@ -43,8 +73,28 @@ export const elements = [
     ]
   },
   {
-    id: 'challenges', type: 'challenge', name: 'Challenges',
+    id: 'challenges', type: 'challenge', name: 'Julelege',
     tasks: [
+      holidayGame("slikstokke-legen", "Slikstokke-legen",
+        "Én spiller fra hvert hold deltager. De spiller samtidig. Bind en snor om livet med en slikstok i enden. Fisk de fem slikstokke op af din egen kop på gulvet ved at styre krogen med hoften. Fra legen starter, må du ikke røre snoren, slikstokkene eller koppen med hænderne. Den første, der tømmer sin kop, vinder.",
+        "Til hver spiller skal der bruges en snor, en kop og seks slikstokke. Én slikstok bruges som krog, og fem lægges i koppen.",
+        "player", "slikstokke-legen"),
+      holidayGame("pust-lys-ud", "Pust lys ud",
+        "Der står mange tændte fyrfadslys på en lige række. Stå ved bordets korte ende bag hele rækken. Pust én gang langs rækken. Den spiller, der slukker flest lys, vinder. Ved lige mange slukkede lys får de spillere, der står lige, et omforsøg.",
+        "Fyrfadslys, et fladt underlag og en lighter. Tænd alle lys igen mellem forsøgene.",
+        "placement", "pust-14-lys-ud"),
+      holidayGame("curling-med-chokoladekugler", "Curling med chokoladekugler",
+        `Læg en chokoladekugle på bordet, og sæt en omvendt plastkop eller et plastglas over den. Skub koppen hen over det flade bord mod pointskiven. Koppen holder chokoladekuglen inde, mens den glider. Sigt efter midten af skiven, som ligger fladt i den modsatte ende. Spil tre runder med tre kugler pr. spiller i hver runde.
+
+Læg pointene fra alle tre runder sammen. Højeste samlede score vinder.`,
+        "Chokoladekugler, gennemsigtige plastkopper eller plastglas, et fladt bord og en pointskive.",
+        "player", "curling-med-chokoladekugler"),
+      holidayGame("pebernoeddekast", "Pebernøddekast",
+        `Begge hold kaster samtidig fra hver sin bane. På hvert hold står én fast kaster og én fast griber cirka 3 meter fra hinanden. Grib pebernødden med munden. Det første hold, der griber 5, vinder.
+
+Hvis begge hold når 5 samtidig, får hvert hold ét kast pr. omgang. Legen fortsætter, indtil kun ét hold griber i samme omgang.`,
+        "Pebernødder og plads til to baner.",
+        "team", "pebernoeddekast"),
       challenge('Stabl papkrus på tid', 'Byg en pyramide af 15 krus på 30 sekunder. Start med fem i nederste række. Ved tid tæller de krus, som står i hele rækker fra bunden.', '15 ens papkrus. Samme krus og underlag til alle.', 30),
       challenge('Ram en skål med papirbolde', 'Kast 10 papirbolde mod en skål fra to meters afstand. Tæl bolde, der bliver liggende i skålen.', 'Skål, papir og målebånd. Genbrug boldene.', 0),
       challenge('Flyt pebernødder med spisepinde', 'Flyt én pebernød ad gangen mellem to skåle på 30 sekunder. Kun nødder i målskålen tæller.', 'To skåle, pebernødder og spisepinde.', 30),
@@ -54,4 +104,4 @@ export const elements = [
   }
 ];
 
-export const supplies = 'Indkøb: papkrus, pebernødder, spisepinde, papir og tape. Skål, bakke, blyant og målebånd kan lånes. Planlægningsoverslag: 150 kr.';
+export const supplies = 'Indkøb: papkrus, pebernødder, spisepinde, papir og tape. Derudover slikstokke, snor, kopper, fyrfadslys, en lighter, chokoladekugler, en pointskive og pebernødder. Find også skål, bakke, blyant og målebånd.';

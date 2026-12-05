@@ -1,16 +1,23 @@
 import { createWinter } from './winter.js';
 import { musicReveal } from './music.js';
-import { elements, supplies } from './content.js?v=farvequiz';
+import { elements, supplies } from './content.js?v=mobilbuzzer';
 import {
   award, canBuzz, choiceAwards, choiceResult, continueShow, finishChoiceQuiz, lockBets, lockTeam, moveTo, musicQuizPoints, newShow,
-  racePosition, remaining, rememberChoiceResult, rouletteColor, rouletteColors, rouletteDelta, rouletteWheel,
+  questionAwards, racePosition, remaining, rememberChoiceResult, rouletteColor, rouletteColors, rouletteDelta, rouletteWheel,
   settleRoulette, spinDuration, standings, submitChoice
-} from './show.js?v=pointkort';
-import { createShowAudio } from './show-audio.js?v=juleloop';
+} from './show.js?v=mobilbuzzer';
+import { createShowAudio } from './show-audio.js?v=mobilbuzzer';
+import { createHostRoom } from './host-room.js';
+import { preparePhoto } from './photo.js';
 
 const app = document.querySelector('#app');
-const key = 'decemberduellen-v1';
-const isTV = new URLSearchParams(location.search).has('tv');
+const params = new URLSearchParams(location.search);
+let scope = params.get('show') ?? '';
+const storageKey = id => id ? `decemberduellen-v1:${id}` : 'decemberduellen-v1';
+let key = storageKey(scope);
+const isTV = params.has('tv');
+const tvChannel = new BroadcastChannel('decemberduellen-tv');
+const mobilePhotos = new Map();
 const winter = isTV ? createWinter() : null;
 const showAudio = isTV ? createShowAudio() : null;
 const maxPlayers = 8;
@@ -34,7 +41,8 @@ function read() {
     const existing = saved.elements.find(item => item.id === element.id);
     if (!existing) saved.elements.push(structuredClone(element));
     else for (const task of element.tasks.filter(item => item.id)) {
-      if (!existing.tasks.some(item => item.id === task.id)) existing.tasks.push(structuredClone(task));
+      if (existing.tasks.some(item => item.id === task.id)) continue;
+      existing.tasks.push(structuredClone(task));
     }
   }
   if (saved.show.roulette && saved.show.roulette.kind !== 'player' && saved.show.roulette.number == null) {
@@ -81,7 +89,8 @@ const button = (action, label, attrs = '', shortcut = shortcuts[action]) =>
     ${shortcut ? `data-shortcut="${shortcut}" aria-keyshortcuts="${shortcut.toUpperCase()}"` : ''}>
     ${label}${shortcut ? `<kbd aria-hidden="true">${shortcut.toUpperCase()}</kbd>` : ''}</button>`;
 const option = (value, label, selected) => `<option value="${html(value)}" ${value === selected ? 'selected' : ''}>${html(label)}</option>`;
-const avatar = (index, name = '') => `<img class="avatar" src="${html(data.avatars[index])}" alt="${html(name)}">`;
+const avatarSource = index => mobilePhotos.get(index) ?? data.avatars[index];
+const avatar = (index, name = '') => `<img class="avatar" data-avatar-slot="${index}" src="${html(avatarSource(index))}" alt="${html(name)}">`;
 const trackId = link => /^(?:https:\/\/open\.spotify\.com\/track\/|spotify:track:)([a-zA-Z0-9]{22})(?:[?#].*)?$/.exec(link ?? '')?.[1];
 const timerAttrs = (show, task) => `data-deadline="${show.deadline ?? 0}" data-fallback="${show.pausedMs == null ? task.seconds : Math.ceil(show.pausedMs / 1000)}"`;
 // Leave current or queued pages reachable for shows already in progress.
@@ -91,9 +100,9 @@ const inProgress = (element, index) =>
 const positions = () => data.elements.flatMap(element => {
   const tasks = element.tasks.map((task, index) => ({ element: element.id, index, task }));
   if (element.id === 'julequiz') {
-    const firstChoice = tasks.findIndex(({ task }) => task.choices);
-    if (firstChoice !== -1) tasks.splice(firstChoice, 0,
-      { element: element.id, index: speedRoundIntroIndex, task: speedRoundIntro });
+    const choices = tasks.filter(({ task }) => task.choices);
+    if (choices.length) return [...tasks.filter(({ task }) => !task.choices),
+      { element: element.id, index: speedRoundIntroIndex, task: speedRoundIntro }, ...choices];
   }
   if (element.id === 'musikquiz') {
     return [...tasks.filter(({ task }) => !task.karaoke),
@@ -102,7 +111,7 @@ const positions = () => data.elements.flatMap(element => {
   }
   return tasks;
 }).filter(({ element, index, task }) =>
-  !data.keyboardBuzz || (!task.choices && !task.speedRoundIntro) || inProgress(element, index));
+  scope || !data.keyboardBuzz || (!task.choices && !task.speedRoundIntro) || inProgress(element, index));
 const positionIndex = position => positions().findIndex(item => item.element === position?.element && item.index === position?.index);
 const positionAt = index => {
   const item = positions()[index];
@@ -116,16 +125,19 @@ function persist() {
 }
 
 function update(mutator, { redraw = true } = {}) {
+  let saved = true;
   const previous = structuredClone(data);
   try {
     mutator();
     persist();
   } catch (error) {
     data = previous;
+    saved = false;
     notice = error.name === 'QuotaExceededError' ? 'Der er ikke mere plads til lokal lagring.' : 'Ændringen kunne ikke gemmes.';
   }
   if (redraw) render();
   else if (notice) app.querySelector('.notice').textContent = notice;
+  return saved;
 }
 
 function rankingRows(entries, kind, compact = false) {
@@ -142,17 +154,10 @@ function scoreboard(kind, entries, compact = false) {
     <ol>${rankingRows(entries, kind, compact)}</ol></section>`;
 }
 
-function buzzerPhoto() {
-  return `<figure class="buzzer-photo">
-    <img src="assets/buzz-buzzer.jpg" width="248" height="560" alt="PS2 Buzz!-buzzer med en stor rød knap øverst og fire mindre farveknapper">
-    <figcaption><a href="https://commons.wikimedia.org/wiki/File:Buzz_Buzzer.jpg">Foto af X201</a></figcaption>
-  </figure>`;
-}
-
 function setupView(show) {
   if (show.phase !== 'lobby') return `<section class="panel"><h2>Holdene er klar</h2><p>Holdfordelingen er fast under showet. Brug Nulstil show for at oprette nye hold.</p></section>`;
   const count = show.teams.length || 2;
-  const playerCount = show.players.length || 4;
+  const playerCount = hostRoom.active?.capacity ?? (show.players.length || 4);
   return `<section class="panel"><h2>Gør holdene klar</h2>
     <form data-form="setup">
       <div class="form-grid">
@@ -162,21 +167,22 @@ function setupView(show) {
       <div id="team-fields" class="form-grid"></div>
       <div class="form-grid player-fields">${playerCounts.map((number, index) => `<fieldset class="player-setup" data-player-card ${number > playerCount ? 'hidden disabled' : ''}>
         <legend>Spiller ${number}</legend>
-        <label class="avatar-upload" title="Udskift avatar">${avatar(index)}<span>Skift billede</span><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-avatar="${index}"></label>
+        <label class="avatar-upload" title="Udskift avatar">${avatar(index)}<span>Skift billede</span><input type="file" accept="image/*" data-avatar="${index}"></label>
         <label>Spillernavn<input name="player-${index}" value="${html(show.players[index]?.name ?? `Spiller ${number}`)}" required maxlength="40"></label>
         <label>Hold<select name="assignment-${index}" data-assignment="${index}"></select></label>
       </fieldset>`).join('')}</div>
-      <div class="keyboard-setup buzzer-explainer">
-        ${buzzerPhoto()}
-        <div>
-          <h3>PS2 Buzz!-buzzer</h3>
-          <p class="muted">En controller fra PlayStation 2-spillet Buzz! Den store røde knap bruges til at melde sig klar til at svare.</p>
-          <label class="check"><input name="keyboard-buzz" type="checkbox" ${data.keyboardBuzz ? 'checked' : ''} aria-describedby="keyboard-help"> Jeg har ikke buzzere</label>
-          <p id="keyboard-help" class="muted">Brug tasterne 1–8 eller klik på spillerknapperne. Når feltet er valgt, springes lynrunden med farvesvar over.</p>
-        </div>
+      <div class="keyboard-setup">
+        <label class="check"><input name="manual-choice" type="checkbox" ${!data.keyboardBuzz ? 'checked' : ''} ${scope ? 'disabled' : ''}> Spil lynrunden med farvesvar</label>
+        <p class="muted">Lynrunden er altid med, når du bruger mobilbuzzere. Værten kan også registrere farvesvar manuelt.</p>
       </div>
       <button class="primary" type="submit">Gem hold</button>
     </form></section>`;
+}
+
+function restrictRoomCapacity(form) {
+  const capacity = hostRoom.active?.capacity;
+  form.elements.players.disabled = Boolean(capacity);
+  for (const option of form.elements.count.options) option.disabled = Boolean(capacity && Number(option.value) > capacity);
 }
 
 function setupFields(form, reset = false) {
@@ -235,16 +241,24 @@ function karaokeTurns(show, task) {
     `<li><strong>${html(team.name)}</strong><span>Vers ${(firstVerse - 1 + index) % 2 + 1}</span></li>`).join('')}</ol>`;
 }
 
+const placementPoints = ['4', '3', '2', '1'];
+
 function pointControls(show, scores, task, element) {
-  const dynamic = element.type === 'challenge';
+  const placement = task.scoring === 'placement';
+  const dynamic = element.type === 'challenge' && !task.scoring;
+  const recipient = task.karaoke ? 'team' : placement ? 'player' : task.scoring;
+  const answered = isBuzzerTask(element, task) && questionAwards(show).length > 0;
   const result = show.results[`${show.current.element}:${show.current.index}`] ?? {};
   return `<section class="panel"><h2>Giv point</h2>
     ${dynamic ? '<p class="muted">Skriv point ud for spilleren eller holdet, og tryk på plus.</p>' : ''}
-    ${[['team', 'Hold', scores.teams], ['player', 'Spillere', scores.players]].filter(([kind]) => !task.karaoke || kind === 'team').map(([kind, title, rows]) =>
+    ${[['team', 'Hold', scores.teams], ['player', 'Spillere', scores.players]].filter(([kind]) => !recipient || kind === recipient).map(([kind, title, rows]) =>
       `<h3>${title}</h3><ul class="points-list">${rows.map(entry => `<li>
         ${kind === 'player' ? avatar(entry.avatar) : ''}<span>${html(entry.name)}</span><strong>${entry.score}</strong>
+        ${placement ? `<select class="result" data-result="${kind}:${entry.id}" aria-label="Placering for ${html(entry.name)}">
+          <option value="">Vælg placering</option>${placementPoints.map((points, index) =>
+            option(points, `${index + 1}. plads · ${points} point`, result[`${kind}:${entry.id}`])).join('')}</select>` : ''}
         ${dynamic ? `<input class="result" data-result="${kind}:${entry.id}" aria-label="Resultat for ${html(entry.name)}" inputmode="numeric" placeholder="Fx 7" maxlength="80" value="${html(result[`${kind}:${entry.id}`])}">` : ''}
-        ${button('award', dynamic ? '+' : `+${task.points}`, `data-kind="${kind}" data-id="${entry.id}" aria-label="Giv point til ${html(entry.name)}"`)}
+        ${button('award', dynamic || placement ? '+' : `+${task.points}`, `data-kind="${kind}" data-id="${entry.id}" aria-label="Giv point til ${html(entry.name)}" ${answered ? 'disabled' : ''}`)}
       </li>`).join('')}</ul>`).join('')}
     ${button('undo', 'Fortryd sidste point', show.awards.length &&
       !(show.roulette && show.awards.at(-1).musicQuiz) ? '' : 'disabled')}</section>`;
@@ -308,7 +322,7 @@ function choiceQuizView(show, task) {
 function speedRoundRules() {
   return `<ul class="speed-round-rules">
     <li>Alle spillere har <strong>30 sekunder</strong> til hvert spørgsmål.</li>
-    <li>Vælg <strong>én farve</strong>, der matcher dit svar på skærmen. Værten registrerer dit første svar.</li>
+    <li>Vælg <strong>én farve</strong>, der matcher dit svar på skærmen. Brug den farvede knap på din mobil, eller få værten til at registrere dit første svar.</li>
     <li>Første rigtige svar giver <strong>2 point</strong>. Næste rigtige svar giver <strong>1 point</strong>. Øvrige svar giver 0.</li>
   </ul>`;
 }
@@ -333,7 +347,7 @@ function controlView(show, scores) {
     option(String(index), `${index + 1}. ${findElement(item.element).name} · ${item.task.topic}`)).join('')}</select></label>`;
   if (show.phase === 'lobby') {
     return `<section class="panel"><h2>Klar til show?</h2><p>${show.players.length ? 'Holdene er gemt.' : 'Gem holdene i Opsætning først.'}</p>
-      <div class="actions">${button('start', 'Start show', 'class="primary"' + (show.players.length ? '' : ' disabled'))}</div></section>`;
+      <div class="actions">${button('intro', 'Afspil intro')}${button('start', 'Start show', 'class="primary"' + (show.players.length ? '' : ' disabled'))}</div></section>`;
   }
   if (show.phase === 'scores') {
     return `<section class="panel"><h2>Stillingen vises på TV</h2><p>Næste opgave er ${html(taskAt(show.pending)?.topic)}.</p>
@@ -341,7 +355,7 @@ function controlView(show, scores) {
   }
   if (show.phase === 'finale') {
     return `<section class="panel"><h2>Finalen vises på TV</h2><div class="actions">
-      ${button('finale', 'Afspil finale igen')}${button('back', 'Tilbage til opgaven')}${jump}</div></section>`;
+      ${button('finale', 'Afspil finale igen')}${button('back', 'Tilbage til opgaven')}${hostRoom.active ? button('room-close', 'Afslut lokale') : ''}${jump}</div></section>`;
   }
   if (task.roulette) return rouletteControls(show, currentIndex, next, jump);
   if (task.speedRoundIntro) {
@@ -356,6 +370,8 @@ function controlView(show, scores) {
   return `<div class="control-grid${task.choices ? ' choice-control-grid' : ''}"><section class="panel task">
     <p class="eyebrow">${html(element.name)} · ${position.index + 1} / ${element.tasks.length}</p>
     <h2>${html(task.topic)}</h2><p class="prompt">${html(task.prompt)}</p>
+    ${task.emojis ? `<p class="emoji-clue">${html(task.emojis)}</p>` : ''}
+    ${task.explanation ? `<p class="muted">${html(task.explanation)}</p>` : ''}
     ${task.choices ? choiceQuizView(show, task) + choiceControls(show) : ''}
     ${task.karaoke ? karaokeTurns(show, task) : ''}
     ${task.answer ? `<p class="answer"><span>Facit</span><strong>${html(task.answer)}</strong></p>` : ''}
@@ -368,14 +384,14 @@ function controlView(show, scores) {
       ${task.answer ? button('reveal', show.revealed ? 'Skjul facit' : 'Afslør facit', 'class="primary"') : ''}
     </div>
     ${isBuzzerTask(element, task) ? `<div class="buzzer"><h3>Buzzer</h3>
-      <p class="muted buzzer-help">Klik på spilleren${data.keyboardBuzz ? ', eller tryk på tallet ved navnet.' : '.'}</p>
+      <p class="muted buzzer-help">Klik på spilleren, eller tryk på tallet ved navnet.</p>
       ${buzzStatus(show)}
       ${buzzedTeam && !show.revealed ? `<div class="actions">${button('award',
         `Korrekt · ${html(musicQuizPlayer?.name ?? buzzedTeam.name)} (+${task.points})`,
         `class="primary" data-kind="team" data-id="${buzzedTeam.id}" data-buzz-award`, 'k')}</div>` : ''}
       <div class="actions">${show.players.map(player =>
         button('buzz', html(player.name),
-          `data-buzz="${player.id}" data-team="${player.team}"`, data.keyboardBuzz ? String(player.avatar + 1) : undefined)).join('')}</div>
+          `data-buzz="${player.id}" data-team="${player.team}"`, String(player.avatar + 1))).join('')}</div>
       <div class="actions">${show.teams.map(team =>
         button('lock', `<span data-lock-label>Forkert: ${html(team.name)}</span>`,
           `data-id="${team.id}" data-name="${html(team.name)}" data-lock="${show.locks[team.id] ?? 0}"`,
@@ -389,13 +405,13 @@ function controlView(show, scores) {
   </section>${task.choices ? '' : pointControls(show, scores, task, element)}</div>`;
 }
 
-function guideView() {
+function guideView(tvLink) {
   return `<section class="panel show-guide" aria-labelledby="guide-heading">
     <h2 id="guide-heading">Lav dit eget juleshow</h2>
     <ol class="guide-steps">
       <li><div class="guide-preview guide-teams" aria-hidden="true">
         <span><img src="assets/nisse.svg" alt="">Nisserne</span><span><img src="assets/rensdyr.svg" alt="">Rensdyrene</span>
-      </div><h3>Gør holdene klar</h3><p>Vælg op til 4 hold og 8 spillere i alt. Fordel spillerne, vælg tastaturstyring med <strong>Jeg har ikke buzzere</strong>, og klik <strong>Gem hold</strong>.</p>
+      </div><h3>Gør holdene klar</h3><p>Vælg op til 4 hold og 8 spillere i alt. Opret et lokale, hvis spillerne bruger iPhones. Fordel spillerne, og klik <strong>Gem hold</strong>.</p>
       ${button('tab', 'Åbn Opsætning', 'data-tab="setup"')}</li>
       <li><div class="guide-preview guide-question" aria-hidden="true">
         <small>Julequiz</small><span>Hvad er der i risalamanden?</span><b>Gem opgave</b>
@@ -407,15 +423,8 @@ function guideView() {
       <li><div class="guide-preview guide-tv" aria-hidden="true">
         <span>❄</span><strong>Det Store Juleshow 2026</strong><span>❄</span>
       </div><h3>Start showet</h3><p>Åbn TV-vinduet, flyt det til storskærmen, og vælg <strong>Fuldskærm</strong>. Start fra <strong>Afvikling</strong>. Brug spillernes taltaster i buzzerrunderne.</p>
-      <a class="button" href="?tv" target="decemberduellen-tv">Åbn TV-vindue ↗</a></li>
+      <a class="button" data-tv-link href="${tvLink}" target="decemberduellen-tv${scope ? `-${html(scope)}` : ''}">Åbn TV-vindue ↗</a></li>
     </ol>
-    <div class="buzzer-explainer guide-buzzer">
-      ${buzzerPhoto()}
-      <div><h3>Hvad er en PS2 Buzz!-buzzer?</h3>
-        <p>Det er en controller fra PlayStation 2-spillet Buzz! Spilleren trykker på den store røde knap for at melde sig klar til at svare.</p>
-        <p>Vælg <strong>Jeg har ikke buzzere</strong> for at bruge tasterne 1–8 i de almindelige buzzerrunder og springe lynrunden med farvesvar over.</p>
-      </div>
-    </div>
     <p><strong>Nulstil show</strong> rydder hold, point og fremdrift og beholder dine opgaver og avatarbilleder.</p>
   </section>`;
 }
@@ -423,25 +432,33 @@ function guideView() {
 function hostView() {
   const show = data.show;
   const scores = standings(show);
+  const tvLink = scope ? `?tv&show=${encodeURIComponent(scope)}` : '?tv';
   app.innerHTML = `<header class="host-header"><div><p class="eyebrow">Værtens kontrolpult</p><h1>Det Store Juleshow 2026</h1></div>
-    <div class="actions"><a class="button" href="?tv" target="decemberduellen-tv">Åbn TV-vindue ↗</a>
+    <div class="actions"><a class="button" data-tv-link href="${tvLink}" target="decemberduellen-tv${scope ? `-${html(scope)}` : ''}">Åbn TV-vindue ↗</a>
+    ${button('background', show.muteBackground ? 'Start baggrundsmusik' : 'Stop baggrundsmusik')}
     ${button('reset', 'Nulstil show')}</div></header>
     <main class="host"><nav class="tabs" aria-label="Værtsvisninger">${[
       ['setup', 'Opsætning'], ['editor', 'Rediger program'], ['control', 'Afvikling'], ['guide', 'Guide']
     ].map(([id, label]) => button('tab', label, `data-tab="${id}" aria-pressed="${id === tab}"`)).join('')}</nav>
     <p class="notice" role="status">${html(notice)}</p>
-    ${tab === 'setup' ? setupView(show) : tab === 'editor' ? editorView() : tab === 'guide' ? guideView() :
+    ${tab === 'setup' ? '<section id="mobile-room" class="panel"></section>' : ''}
+    ${tab === 'setup' ? setupView(show) : tab === 'editor' ? editorView() : tab === 'guide' ? guideView(tvLink) :
       `${controlView(show, scores)}`}
     ${show.players.length ? `<div class="host-scores">${scoreboard('teams', scores.teams, true)}${scoreboard('players', scores.players, true)}</div>` : ''}
     </main>`;
   const form = app.querySelector('[data-form="setup"]');
-  if (form) setupFields(form, true);
+  if (form) {
+    setupFields(form, true);
+    restrictRoomCapacity(form);
+  }
+  hostRoom.repaint();
 }
 
 function podiumMarkup(players) {
+  const places = [...new Set(players.map(player => player.rank))];
   return `<section class="final-card final-podium">
     <h1>Tak for spillet!</h1>
-    <ol class="podium-places" aria-label="Spillerpodie">${[1, 2, 3].map(rank => {
+    <ol class="podium-places" aria-label="Spillerpodie">${places.filter(rank => rank <= 3).map(rank => {
       const placed = players.filter(player => player.rank === rank);
       return `<li class="podium-place" data-rank="${rank}">
         <ul class="podium-players" aria-label="${rank}. plads">${placed.map(player => `<li>
@@ -450,6 +467,8 @@ function podiumMarkup(players) {
         <div class="podium-step"><strong>${rank}</strong><span>${placed.length > 1 ? 'Delt plads' : 'Plads'}</span></div>
       </li>`;
     }).join('')}</ol>
+    ${places.some(rank => rank > 3) ? `<ol class="final-other-players">${players.filter(player => player.rank > 3)
+      .map(player => `<li>${avatar(player.avatar)} ${player.rank}. ${html(player.name)} · ${player.score} point</li>`).join('')}</ol>` : ''}
   </section>`;
 }
 
@@ -516,6 +535,15 @@ function rouletteTV(show) {
 }
 
 let tvFinalStage = '';
+const introDuration = 15_000;
+function introMarkup(show) {
+  const elapsed = Date.now() - show.introStart;
+  if (!(elapsed >= 0 && elapsed < introDuration)) return '';
+  if (elapsed < 4500) return '<img src="assets/gave.svg" alt="" class="intro-icon"><h1>Hvad mon der er i pakken?</h1>';
+  if (elapsed < 9500 || !show.players.length) return '<img src="assets/nisse.svg" alt="" class="intro-icon"><h1>Decemberduellen</h1><p>Glædelig jul!</p>';
+  return `<h1>Aftenens spillere</h1><ul class="intro-players">${show.players.map(player =>
+    `<li>${avatar(player.avatar)}<strong>${html(player.name)}</strong></li>`).join('')}</ul>`;
+}
 function tvView() {
   const show = data.show;
   const scores = standings(show);
@@ -528,7 +556,7 @@ function tvView() {
   const music = show.revealed && element?.type === 'music' ? musicReveal(trackId(task.link)) : null;
   let main;
   if (show.phase === 'lobby') {
-    main = '<div class="tv-center lobby"><p class="eyebrow">✦ Glædelig jul ✦</p><h1>Det Store Juleshow 2026</h1><p>Showet starter snart</p></div>';
+    main = '<div class="tv-center lobby" id="tv-lobby"></div>';
   } else if (show.phase === 'scores') {
     main = `<div class="tv-board"><h1 aria-label="Stillingen"><span aria-hidden="true">🎄</span> Stillingen <span aria-hidden="true">🎄</span></h1>
       ${raceMarkup(scores, show)}</div>`;
@@ -541,11 +569,13 @@ function tvView() {
   } else {
     main = `<div class="tv-center"><p class="eyebrow">${html(element.name)} · ${html(task.topic)}</p>
       <h1 class="${element.type === 'challenge' ? 'challenge-prompt' : ''}">${html(task.karaoke ? task.topic : task.prompt)}</h1>
+      ${task.emojis ? `<p class="emoji-clue">${html(task.emojis)}</p>` : ''}
       ${task.karaoke ? `<p>${html(task.prompt)}</p>${karaokeTurns(show, task)}` : ''}
       ${task.choices ? choiceQuizView(show, task) : ''}
       ${task.seconds && !(task.choices && show.revealed) ? `<p class="tv-timer timer" ${timerAttrs(show, task)}>${deadlineText(show.deadline, task.seconds)}</p>` : ''}
       ${music ? `<figure class="music-reveal"><a href="https://open.spotify.com/track/${trackId(task.link)}" target="_blank" rel="noopener noreferrer"><img src="${music.cover}" alt="Albumcover" onerror="this.hidden=true"></a><figcaption>${html(music.title)} · Spotify</figcaption></figure>` : ''}
       ${show.revealed && task.answer ? `<p class="tv-answer">${html(task.answer)}</p>` : ''}
+      ${show.revealed && task.explanation ? `<p>${html(task.explanation)}</p>` : ''}
       ${isBuzzerTask(element, task) ? `${buzzStatus(show)}<p class="lock-info" id="tv-locks"></p>` : ''}</div>`;
   }
   app.innerHTML = `<main class="tv-shell phase-${show.phase}">
@@ -560,7 +590,10 @@ function tvView() {
 
 function render() {
   if (isTV) tvView();
-  else hostView();
+  else {
+    hostView();
+    syncMobileGame();
+  }
   tick();
 }
 
@@ -588,6 +621,7 @@ function tick() {
           current.show.current.index === show.current.index &&
           finishChoiceQuiz(current.show, task.correctChoice)) {
         update(() => { data = current; });
+        effect(current.show.choiceResponses.some(response => response.choice === task.correctChoice) ? 'rigtigt' : 'forkert');
         return;
       }
     }
@@ -630,7 +664,7 @@ function tick() {
     app.querySelector('[data-action="timer"]').disabled = !stop.disabled;
   }
   for (const buzzButton of app.querySelectorAll('[data-buzz]')) {
-    buzzButton.disabled = !canBuzz(data.show, buzzButton.dataset.team);
+    buzzButton.disabled = Boolean(questionAwards(show).length) || !canBuzz(data.show, buzzButton.dataset.team);
   }
   for (const lock of app.querySelectorAll('[data-lock]')) {
     const seconds = remaining(Number(lock.dataset.lock));
@@ -645,6 +679,14 @@ function tick() {
       return seconds ? `${team.name} kan svare om ${seconds} s` : '';
     }).filter(Boolean).join(' · ');
   }
+  const lobby = app.querySelector('#tv-lobby');
+  if (lobby) {
+    const markup = introMarkup(show) || '<p class="eyebrow">✦ Glædelig jul ✦</p><h1>Det Store Juleshow 2026</h1><p>Showet starter snart</p>';
+    if (markup !== tvFinalStage) {
+      lobby.innerHTML = markup;
+      tvFinalStage = markup;
+    }
+  }
   const stage = app.querySelector('#final-stage');
   if (stage) {
     const markup = finaleMarkup(data.show, standings(data.show));
@@ -658,6 +700,7 @@ function tick() {
 function startShow() {
   if (!data.show.players.length) return;
   tab = 'control';
+  hostRoom.lock(true);
   update(() => moveTo(data.show, positionAt(0), { secondsFor }));
 }
 
@@ -667,17 +710,28 @@ function pauseTimer(show) {
   show.deadline = null;
 }
 
-function buzz(playerFor) {
+function buzz(playerFor, now = Date.now()) {
   // The other window may have persisted a change before its storage event arrives.
   data = read();
   const show = data.show;
   const player = show.players.find(playerFor);
-  if ((!isTV && tab !== 'control') || !player || !canBuzz(show, player.team) ||
+  if (!player || questionAwards(show).length || !canBuzz(show, player.team, now) ||
       !isBuzzerTask(findElement(show.current?.element), taskAt(show.current))) return;
-  update(() => {
+  if (update(() => {
     show.buzzedTeamId = player.team;
     show.buzzedPlayerId = player.id;
-  }, { redraw: isTV || tab === 'control' });
+  })) effect(`buzz-${player.avatar + 1}`);
+}
+
+function registerChoice(slot, choice, now = Date.now()) {
+  data = read();
+  const show = structuredClone(data.show);
+  const task = taskAt(show.current);
+  if (!task?.choices || !submitChoice(show, slot, choice, now)) return;
+  const finished = finishChoiceQuiz(show, task.correctChoice, now);
+  if (!update(() => { data.show = show; })) return;
+  effect(`buzz-${slot}`);
+  if (finished) effect(show.choiceResponses.some(response => response.choice === task.correctChoice) ? 'rigtigt' : 'forkert');
 }
 
 const actions = {
@@ -687,17 +741,28 @@ const actions = {
   },
   reset: () => {
     if (!confirm('Nulstil showet? Hold, spillere, point, resultater og fremdrift ryddes. Opgaver og avatarbilleder gemmes.')) return;
+    if (!hostRoom.close()) {
+      notice = 'Vent på forbindelsen, så lokalet kan lukkes.';
+      render();
+      return;
+    }
     tab = 'setup';
     update(() => { data.show = newShow(); });
   },
   start: startShow,
-  choice: button => {
-    const current = read();
-    const show = current.show;
-    const task = current.elements.find(element => element.id === show.current?.element)?.tasks[show.current.index];
-    if (!task?.choices || !submitChoice(show, Number(button.dataset.slot), Number(button.dataset.choice))) return;
-    finishChoiceQuiz(show, task.correctChoice);
-    update(() => { data = current; });
+  intro: () => update(() => { data.show.introStart = Date.now(); }),
+  choice: button => registerChoice(Number(button.dataset.slot), Number(button.dataset.choice)),
+  'room-create': () => {
+    const form = app.querySelector('[data-form="setup"]');
+    hostRoom.open(Number(form?.elements.players.value ?? data.show.players.length) || 4);
+  },
+  'room-lock': () => hostRoom.lock(),
+  'room-close': () => {
+    if (!confirm('Afslut mobil-lokalet og slet spillernes selfies?')) return;
+    if (!hostRoom.close()) {
+      notice = 'Vent på forbindelsen, så lokalet kan lukkes.';
+      render();
+    }
   },
   spin: () => {
     data = read();
@@ -733,26 +798,37 @@ const actions = {
       const teamId = button.dataset.id;
       lockTeam(show, teamId);
     });
+    effect('forkert');
   },
   award: button => {
     const field = button.closest('li')?.querySelector('[data-result]');
-    const points = field ? challengePoints(field.value) : taskAt(data.show.current).points;
-    if (points === null) {
-      app.querySelector('.notice').textContent = 'Indtast et helt antal point på 0 eller derover.';
+    const currentTask = taskAt(data.show.current);
+    const points = field ? challengePoints(field.value) : currentTask.points;
+    const placement = currentTask.scoring === 'placement';
+    if (points === null || (placement && !placementPoints.includes(field.value))) {
+      app.querySelector('.notice').textContent = placement ? 'Vælg en placering.' : 'Indtast et helt antal point på 0 eller derover.';
       field.focus();
       return;
     }
+    const game = currentTask.scoring && currentTask.id;
+    if (game && data.show.awards.some(entry =>
+      entry.game === game && (!placement || entry.id === button.dataset.id || entry.points === points))) {
+      app.querySelector('.notice').textContent = placement ? 'Spilleren eller placeringen har allerede fået point.' : 'Vinderen har allerede fået point.';
+      return;
+    }
+    const awardsBefore = data.show.awards.length;
     update(() => {
       const show = data.show;
       const position = show.current;
       const task = taskAt(position);
       const quiz = isBuzzerTask(findElement(position.element), task);
+      if (quiz && questionAwards(show).length) return;
       const musicQuiz = position.element === 'musikquiz' && quiz;
       const player = musicQuiz && button.hasAttribute('data-buzz-award') &&
         show.players.find(player => player.id === show.buzzedPlayerId && player.team === button.dataset.id);
       const kind = player ? 'player' : button.dataset.kind;
       const id = player ? player.id : button.dataset.id;
-      award(show, kind, id, points, { musicQuiz, announce: true });
+      award(show, kind, id, points, { musicQuiz, announce: true, question: quiz, game });
       if (quiz) {
         pauseTimer(show);
         show.revealed = true;
@@ -760,6 +836,7 @@ const actions = {
         show.buzzedPlayerId = null;
       }
     });
+    if (points > 0 && data.show.awards.length > awardsBefore) effect('rigtigt');
   },
   undo: () => update(() => {
     if (data.show.roulette && data.show.awards.at(-1)?.musicQuiz) return;
@@ -774,6 +851,7 @@ const actions = {
     data.elements.splice(index + Number(button.dataset.step), 0, element);
   }),
   'add-task': () => { editedIndex = findElement(editor).tasks.length; render(); },
+  background: () => update(() => { data.show.muteBackground = !data.show.muteBackground; }),
   audio: async () => {
     try {
       await showAudio.toggle();
@@ -799,7 +877,7 @@ window.addEventListener('keydown', event => {
   if (event.defaultPrevented || event.repeat || event.isComposing || event.ctrlKey ||
       event.metaKey || event.altKey || event.shiftKey ||
       event.target.closest?.('input, textarea, select, [contenteditable]')) return;
-  if (data.keyboardBuzz && /^[1-8]$/.test(event.key)) {
+  if ((!scope || !isTV) && /^[1-8]$/.test(event.key)) {
     buzz(player => player.avatar + 1 === Number(event.key));
     return;
   }
@@ -849,27 +927,18 @@ app.addEventListener('change', async event => {
     }
   }
   if (input.dataset.avatar !== undefined && input.files[0]) {
-    const file = input.files[0];
-    if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type) || file.size > 512 * 1024) {
-      alert('Vælg PNG, JPEG, WebP eller GIF på højst 512 kB.');
-      input.value = '';
-      return;
+    const index = Number(input.dataset.avatar);
+    const previous = data.avatars[index];
+    try {
+      const photo = await preparePhoto(input.files[0], { size: 720, maxLength: 300_000 });
+      data.avatars[index] = photo;
+      persist();
+      refreshPhotos();
+    } catch {
+      data.avatars[index] = previous;
+      alert('Billedet kunne ikke åbnes eller gemmes. Prøv et andet billede.');
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const index = Number(input.dataset.avatar);
-      const previous = data.avatars[index];
-      data.avatars[index] = reader.result;
-      try {
-        persist();
-        const image = app.querySelector(`[data-avatar="${index}"]`)?.closest('label')?.querySelector('img');
-        if (image) image.src = reader.result;
-      } catch {
-        data.avatars[index] = previous;
-        alert('Billedet kunne ikke gemmes.');
-      }
-    };
-    reader.readAsDataURL(file);
+    input.value = '';
   }
 });
 
@@ -893,8 +962,9 @@ app.addEventListener('submit', event => {
   if (form.dataset.form === 'setup') {
     const teams = Array.from({ length: Number(get('count')) }, (_, index) =>
       ({ id: String(index + 1), name: get(`team-${index}`) }));
-    const players = Array.from({ length: Number(get('players')) }, (_, index) => ({
-      id: String(index + 1), avatar: index, name: get(`player-${index}`).trim(), team: get(`assignment-${index}`)
+    const players = Array.from({ length: hostRoom.active?.capacity ?? Number(get('players')) }, (_, index) => ({
+      id: String(index + 1), avatar: index, name: get(`player-${index}`).trim(), team: get(`assignment-${index}`),
+      mobileName: hostRoom.roster.find(player => player.slot === index + 1)?.name
     }));
     if ([...teams, ...players].some(entry => !entry.name) || teams.some(team => !players.some(player => player.team === team.id))) {
       app.querySelector('.notice').textContent = 'Udfyld alle navne, og sæt mindst én spiller på hvert hold.';
@@ -903,7 +973,7 @@ app.addEventListener('submit', event => {
     tab = 'control';
     notice = 'Holdene er gemt.';
     update(() => {
-      data.keyboardBuzz = formData.has('keyboard-buzz');
+      if (!scope) data.keyboardBuzz = !formData.has('manual-choice');
       Object.assign(data.show, { teams, players });
     });
   }
@@ -939,6 +1009,147 @@ window.addEventListener('storage', event => {
 });
 
 
+function refreshPhotos() {
+  for (const image of app.querySelectorAll('[data-avatar-slot]')) {
+    const source = avatarSource(Number(image.dataset.avatarSlot));
+    if (image.getAttribute('src') !== source) image.src = source;
+  }
+}
+
+function updatePhoto(slot, image) {
+  if (image) mobilePhotos.set(slot - 1, image);
+  else mobilePhotos.delete(slot - 1);
+  refreshPhotos();
+}
+
+function switchScope(next) {
+  scope = next;
+  key = storageKey(scope);
+  const url = new URL(location.href);
+  if (scope) url.searchParams.set('show', scope);
+  else url.searchParams.delete('show');
+  history.replaceState(null, '', url);
+}
+
+function mobileGame(show) {
+  const task = taskAt(show.current);
+  const element = findElement(show.current?.element);
+  const active = show.phase === 'task' && !show.revealed && !questionAwards(show).length;
+  const mode = active && task?.choices ? 'choice' : active && isBuzzerTask(element, task) ? 'buzz' : null;
+  const winner = show.players.find(player => player.id === show.buzzedPlayerId);
+  return {
+    mode,
+    round: JSON.stringify([show.roomRound ?? 0, mode, show.deadline, show.locks, winner?.id]),
+    deadline: show.deadline,
+    locks: show.locks,
+    winner: winner ? winner.avatar + 1 : null,
+    answered: show.players.filter(player => show.choiceResponses.some(response => response.playerId === player.id))
+      .map(player => player.avatar + 1),
+    players: show.players.map(player => ({
+      slot: player.avatar + 1, team: player.team, teamName: show.teams.find(team => team.id === player.team)?.name
+    }))
+  };
+}
+
+function syncMobileGame() {
+  if (hostRoom.active) hostRoom.game(mobileGame(data.show));
+}
+
+const knownNames = new Map();
+const hostRoom = isTV ? null : createHostRoom({
+  ready(room) {
+    if (scope !== room.code) {
+      const previous = scope;
+      switchScope(room.code);
+      persist();
+      tvChannel.postMessage({ type: 'switch', scope: previous, next: scope });
+      const link = app.querySelector('[data-tv-link]');
+      link.href = `?tv&show=${encodeURIComponent(scope)}`;
+      link.target = `decemberduellen-tv-${scope}`;
+    }
+    const setup = app.querySelector('[data-form="setup"]');
+    if (setup) {
+      setup.elements.players.value = room.capacity;
+      if (Number(setup.elements.count.value) > room.capacity) setup.elements.count.value = room.capacity;
+      setupFields(setup, true);
+      restrictRoomCapacity(setup);
+    }
+    sessionStorage.setItem(`decemberduellen-host:${scope}`, room.secret);
+    syncMobileGame();
+  },
+  rosterChanged(players) {
+    const form = app.querySelector('[data-form="setup"]');
+    let changed = false;
+    for (const { slot, name } of players) {
+      if (knownNames.get(slot) === name) continue;
+      knownNames.set(slot, name);
+      const player = data.show.players.find(item => item.avatar === slot - 1);
+      const field = form?.elements[`player-${slot - 1}`];
+      if (field && (!player || player.mobileName !== name)) field.value = name;
+      if (player && player.mobileName !== name) {
+        player.name = name;
+        player.mobileName = name;
+        changed = true;
+      }
+    }
+    if (changed) {
+      persist();
+      if (!form) render();
+    }
+  },
+  photo(slot, image) {
+    updatePhoto(slot, image);
+    tvChannel.postMessage({ type: 'photo', scope, slot, image });
+  },
+  press({ slot, round, choice, at }) {
+    const game = mobileGame(data.show);
+    if (game.round !== round) return;
+    if (game.mode === 'choice') registerChoice(slot, choice, at);
+    else if (game.mode === 'buzz' && choice === undefined) buzz(player => player.avatar + 1 === slot, at);
+  },
+  closed(room) {
+    if (room) sessionStorage.removeItem(`decemberduellen-host:${room.code}`);
+    knownNames.clear();
+    mobilePhotos.clear();
+    refreshPhotos();
+    tvChannel.postMessage({ type: 'clear-photos', scope });
+    const setup = app.querySelector('[data-form="setup"]');
+    if (setup) restrictRoomCapacity(setup);
+    if (tab !== 'setup') render();
+  }
+});
+
+function effect(name) {
+  if (isTV) showAudio.effect(name);
+  else tvChannel.postMessage({ type: 'sound', scope, name });
+}
+
+tvChannel.addEventListener('message', ({ data: message }) => {
+  if (message.scope !== scope) return;
+  if (isTV && message.type === 'switch') {
+    switchScope(message.next);
+    window.name = `decemberduellen-tv-${scope}`;
+    data = read();
+    render();
+  } else if (isTV && message.type === 'photo') {
+    updatePhoto(message.slot, message.image);
+  } else if (isTV && message.type === 'clear-photos') {
+    mobilePhotos.clear();
+    refreshPhotos();
+  } else if (isTV && message.type === 'sound') {
+    showAudio.effect(message.name);
+  } else if (hostRoom && message.type === 'request-photos') {
+    for (const [index, image] of mobilePhotos) {
+      tvChannel.postMessage({ type: 'photo', scope, slot: index + 1, image });
+    }
+  }
+});
+
 document.body.classList.toggle('audience', isTV);
 render();
+if (isTV) tvChannel.postMessage({ type: 'request-photos', scope });
+else if (scope) {
+  const secret = sessionStorage.getItem(`decemberduellen-host:${scope}`);
+  if (secret) hostRoom.resume(scope, secret);
+}
 setInterval(tick, 150);
