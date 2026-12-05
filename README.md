@@ -4,11 +4,12 @@ Et dansk julegameshow til julefrokosten eller en aften med familie og venner. Sp
 
 **[Åbn Decemberduellen](https://marcuspoulsen.github.io/decemberduellen/)**
 
-1. Åbn **Opsætning** på værtens PC eller Mac. Vælg op til fire hold og otte spillere.
-2. Vælg **Opret lokale** under **Mobilbuzzere**. Spillerne scanner QR-koden med deres iPhone, åbner Safari og indtaster deres navn. De kan tage en selfie, vælge et billede eller bruge en standardavatar. Fordel spillerne på hold, og klik **Gem hold**.
-3. Vælg **Åbn TV-vindue**, flyt vinduet til den anden skærm, og klik **Fuldskærm** og **Aktivér lyd**. Brug samme browser og profil til vært og TV.
-4. Afspil eventuelt introen, og start fra **Afvikling**. Lokalet låses ved showstart. Spillere, der mister forbindelsen, kan vende tilbage til deres plads. Værten kan også låse op under **Opsætning**.
-5. Klik **Afslut lokale**, når showet er slut. Det lukker spillelokalet og sletter spillernes selfies. Et lokale udløber automatisk efter 12 timer.
+1. Lav dit program under **Rediger program**. Gem opgaverne, og brug **Download program** til at dele den gemte JSON-fil. Åbn **Importér program** på den anden PC for at indlæse filen før showstart.
+2. Åbn **Opsætning** på værtens PC eller Mac. Vælg op til fire hold og otte spillere.
+3. Vælg **Opret lokale** under **Mobilbuzzere**. Spillerne scanner QR-koden med deres iPhone, åbner Safari og indtaster deres navn. De kan tage en selfie, vælge et billede eller bruge en standardavatar. Fordel spillerne på hold, og klik **Gem hold**.
+4. Vælg **Åbn TV-vindue**, flyt vinduet til den anden skærm, og klik **Fuldskærm** og **Aktivér lyd**. Brug samme browser og profil til vært og TV.
+5. Afspil eventuelt introen, og start fra **Afvikling**. Lokalet låses ved showstart. Spillere, der mister forbindelsen, kan vende tilbage til deres plads. Værten kan også låse op under **Opsætning**.
+6. Klik **Afslut lokale**, når showet er slut. Det lukker spillelokalet og sletter spillernes selfies. Et lokale udløber automatisk efter 12 timer.
 
 Spillere bruger den røde buzzer i quizzen og vælger mellem fire farver i lynrunden. Ved almindelige buzzerspørgsmål kan værten også klikke på en spiller eller bruge tasterne **1–8**. Værten kan registrere farvesvar manuelt. Ved manuel afvikling uden mobilbuzzer vælges lynrunden i **Opsætning**.
 

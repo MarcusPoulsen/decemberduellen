@@ -1,5 +1,6 @@
 import { createWinter } from './winter.js';
-import { musicReveal } from './music.js';
+import { musicReveal, trackId } from './music.js?v=programfil';
+import { exportProgram, importProgram } from './program-file.js';
 import { elements, supplies } from './content.js?v=mobilbuzzer';
 import {
   award, canBuzz, choiceAwards, choiceResult, continueShow, finishChoiceQuiz, lockBets, lockTeam, moveTo, musicQuizPoints, newShow,
@@ -37,12 +38,14 @@ function read() {
     return duplicateDefault ? image : savedImage ?? image;
   });
   saved.keyboardBuzz ??= true;
-  for (const element of elements) {
-    const existing = saved.elements.find(item => item.id === element.id);
-    if (!existing) saved.elements.push(structuredClone(element));
-    else for (const task of element.tasks.filter(item => item.id)) {
-      if (existing.tasks.some(item => item.id === task.id)) continue;
-      existing.tasks.push(structuredClone(task));
+  if (!saved.importedProgram) {
+    for (const element of elements) {
+      const existing = saved.elements.find(item => item.id === element.id);
+      if (!existing) saved.elements.push(structuredClone(element));
+      else for (const task of element.tasks.filter(item => item.id)) {
+        if (existing.tasks.some(item => item.id === task.id)) continue;
+        existing.tasks.push(structuredClone(task));
+      }
     }
   }
   if (saved.show.roulette && saved.show.roulette.kind !== 'player' && saved.show.roulette.number == null) {
@@ -91,7 +94,6 @@ const button = (action, label, attrs = '', shortcut = shortcuts[action]) =>
 const option = (value, label, selected) => `<option value="${html(value)}" ${value === selected ? 'selected' : ''}>${html(label)}</option>`;
 const avatarSource = index => mobilePhotos.get(index) ?? data.avatars[index];
 const avatar = (index, name = '') => `<img class="avatar" data-avatar-slot="${index}" src="${html(avatarSource(index))}" alt="${html(name)}">`;
-const trackId = link => /^(?:https:\/\/open\.spotify\.com\/track\/|spotify:track:)([a-zA-Z0-9]{22})(?:[?#].*)?$/.exec(link ?? '')?.[1];
 const timerAttrs = (show, task) => `data-deadline="${show.deadline ?? 0}" data-fallback="${show.pausedMs == null ? task.seconds : Math.ceil(show.pausedMs / 1000)}"`;
 // Leave current or queued pages reachable for shows already in progress.
 const inProgress = (element, index) =>
@@ -209,6 +211,14 @@ function editorView() {
   const element = findElement(editor);
   const task = element.tasks[editedIndex] ?? { topic: '', prompt: '', points: 1, seconds: 0 };
   return `<section class="panel"><h2>Rediger program</h2>
+    <div class="actions">
+      ${button('download-program', 'Download program')}
+      ${button('import-program', 'Importér program', data.show.phase === 'lobby' ? '' : 'disabled')}
+      <input type="file" accept=".json,application/json" data-program-file hidden>
+    </div>
+    <p class="muted">${data.show.phase === 'lobby' ?
+      'Gem dine opgaver, før du downloader programmet. Du kan importere filen på en anden PC.' :
+      'Du kan importere et program, før showet er startet.'}</p>
     <div class="program">${data.elements.map((item, index) => `<div><strong>${html(item.name)}</strong>
       ${button('reorder', '↑', `data-index="${index}" data-step="-1" aria-label="Flyt ${html(item.name)} op" ${index === 0 || data.show.phase !== 'lobby' ? 'disabled' : ''}`)}
       ${button('reorder', '↓', `data-index="${index}" data-step="1" aria-label="Flyt ${html(item.name)} ned" ${index === data.elements.length - 1 || data.show.phase !== 'lobby' ? 'disabled' : ''}`)}</div>`).join('')}</div>
@@ -409,14 +419,14 @@ function guideView(tvLink) {
   return `<section class="panel show-guide" aria-labelledby="guide-heading">
     <h2 id="guide-heading">Lav dit eget juleshow</h2>
     <ol class="guide-steps">
+      <li><div class="guide-preview guide-question" aria-hidden="true">
+        <small>Julequiz</small><span>Hvad er der i risalamanden?</span><b>Gem opgave</b>
+      </div><h3>Lav dit program</h3><p>Vælg en runde under <strong>Rediger program</strong>. Ret en opgave, eller vælg <strong>Tilføj opgave</strong>. Udfyld felterne, og klik <strong>Gem opgave</strong> for hver ændring. Brug <strong>Download program</strong> og <strong>Importér program</strong> til at dele programmet eller flytte det til en anden PC.</p>
+      ${button('tab', 'Åbn Rediger program', 'data-tab="editor"')}</li>
       <li><div class="guide-preview guide-teams" aria-hidden="true">
         <span><img src="assets/nisse.svg" alt="">Nisserne</span><span><img src="assets/rensdyr.svg" alt="">Rensdyrene</span>
       </div><h3>Gør holdene klar</h3><p>Vælg op til 4 hold og 8 spillere i alt. Opret et lokale, hvis spillerne bruger iPhones. Fordel spillerne, og klik <strong>Gem hold</strong>.</p>
       ${button('tab', 'Åbn Opsætning', 'data-tab="setup"')}</li>
-      <li><div class="guide-preview guide-question" aria-hidden="true">
-        <small>Julequiz</small><span>Hvad er der i risalamanden?</span><b>Gem opgave</b>
-      </div><h3>Byg dit program</h3><p>Vælg en runde under <strong>Rediger program</strong>. Ret en opgave, eller vælg <strong>Tilføj opgave</strong>. Udfyld felterne, og klik <strong>Gem opgave</strong> for hver ændring.</p>
-      ${button('tab', 'Åbn Rediger program', 'data-tab="editor"')}</li>
       <li><div class="guide-preview guide-storage" role="img" aria-label="Spilprogrammet gemmes i browserens lokale lager">
         <strong>Dit program</strong><span aria-hidden="true">↓</span><span>✓ Gemt i browseren</span>
       </div><h3>Fortsæt en anden dag</h3><p>Showet gemmes i browserens lokale lager (<code>localStorage</code>). Åbn samme link på samme enhed og i samme browserprofil. Andre enheder har deres eget lager. Hvis du rydder webstedsdata, slettes dit gemte show.</p></li>
@@ -756,6 +766,18 @@ const actions = {
     const form = app.querySelector('[data-form="setup"]');
     hostRoom.open(Number(form?.elements.players.value ?? data.show.players.length) || 4);
   },
+  'download-program': () => {
+    const file = new Blob([exportProgram(data.elements)], { type: 'application/json' });
+    const url = URL.createObjectURL(file);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'decemberduellen-program.json';
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  },
+  'import-program': () => app.querySelector('[data-program-file]').click(),
   'room-lock': () => hostRoom.lock(),
   'room-close': () => {
     if (!confirm('Afslut mobil-lokalet og slet spillernes selfies?')) return;
@@ -896,6 +918,35 @@ app.addEventListener('input', event => {
 app.addEventListener('change', async event => {
   const input = event.target;
   notice = '';
+  if (input.hasAttribute('data-program-file')) {
+    const file = input.files[0];
+    input.value = '';
+    if (!file) return;
+    let program;
+    try {
+      program = importProgram(await file.text());
+    } catch {
+      app.querySelector('.notice').textContent = 'Vælg en gyldig programfil fra Decemberduellen.';
+      return;
+    }
+    data = read();
+    if (data.show.phase !== 'lobby') {
+      app.querySelector('.notice').textContent = 'Du kan kun importere før showstart.';
+      return;
+    }
+    if (!confirm('Erstat det gemte program med programmet fra filen?')) return;
+    notice = 'Programmet er importeret og gemt.';
+    const saved = update(() => {
+      data.elements = program;
+      data.importedProgram = true;
+    }, { redraw: false });
+    if (saved) {
+      editor = program[0].id;
+      editedIndex = 0;
+    }
+    render();
+    return;
+  }
   if (input.name === 'count' || input.name === 'players') {
     const { count, players } = input.form.elements;
     if (Number(count.value) > Number(players.value)) {

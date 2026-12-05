@@ -1,3 +1,5 @@
+export const trackId = link => /^(?:https:\/\/open\.spotify\.com\/track\/|spotify:track:)([a-zA-Z0-9]{22})(?:[?#].*)?$/.exec(link ?? '')?.[1];
+
 const tracks = {
   '4QOTOTJsJjgrAf0BgnfaRF': ["Jul Det' Cool", '11737636bb850f834f04e9df'],
   '2FRnf9qhLbvw8fu4IBXx78': ['Last Christmas', 'f2d2adaa21ad616df6241e7d'],
