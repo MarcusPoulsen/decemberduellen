@@ -1,10 +1,11 @@
 import { roomService } from './room-config.js';
 
 export const roomCodePattern = /^[A-Z0-9]{8}$/;
-export const roomAvailable = Boolean(roomService) || !location.hostname.endsWith('.github.io');
+const isGitHubPages = location.hostname.endsWith('.github.io');
+export const roomAvailable = !isGitHubPages || Boolean(roomService);
 
 export function roomConnection(code, hello, receive, status) {
-  const url = new URL(`/rooms/${code}`, roomService || location.origin);
+  const url = new URL(`/rooms/${code}`, isGitHubPages ? roomService : location.origin);
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
   let socket;
   let retry;
