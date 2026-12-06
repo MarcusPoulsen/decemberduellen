@@ -229,6 +229,7 @@ function editorView() {
     <form data-form="editor">
       <label>Emne<input name="topic" value="${html(task.topic)}" required maxlength="100"></label>
       <label>${element.type === 'challenge' ? 'Regler' : 'Spørgsmål'}<textarea name="prompt" required maxlength="1000">${html(task.prompt)}</textarea></label>
+      ${element.type === 'quiz' ? `<label>Emojis på TV<input name="emojis" value="${html(task.emojis)}" maxlength="200"></label>` : ''}
       ${task.choices ? `<fieldset><legend>Svarmuligheder</legend>
         ${answerColorKeys.map((color, index) => `<label>${answerColors[color]}<input name="choice-${index}" value="${html(task.choices[index])}" required maxlength="200"></label>`).join('')}
         <label>Korrekt svar<select name="correctChoice">${answerColorKeys.map((color, index) => option(index, answerColors[color], task.correctChoice)).join('')}</select></label>
@@ -1047,6 +1048,7 @@ app.addEventListener('submit', event => {
       element.tasks[editedIndex] = {
         ...task, topic: get('topic'), prompt: get('prompt'), answer: get('answer'), note: get('note'),
         link, points: Number(get('points')), seconds: choices ? task.seconds : Number(get('seconds')),
+        ...(element.type === 'quiz' ? { emojis: get('emojis') } : {}),
         ...(choices ? { choices, correctChoice: Number(get('correctChoice')) } : {})
       };
     });
