@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Mobilbuzzer · Decemberduellen</title>
   <link rel="icon" href="assets/nisse.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=mobilbuzzer">
+  <link rel="stylesheet" href="style.css?v=tv-join">
   <script type="module" src="player.js"></script>
 </head>
 <body>
@@ -14,7 +14,7 @@
     <p id="player-status" role="status"></p>
     <form id="player-join" class="panel">
       <label>Rumkode<input name="code" maxlength="8" pattern="[A-Za-z0-9]{8}" required autocapitalize="characters" autocomplete="off"></label>
-      <label>Dit navn<input name="name" maxlength="40" required autocomplete="nickname"></label>
+      <label>Dit navn<input name="name" pattern=".*\S.*" title="Skriv dit navn" maxlength="40" required autocomplete="nickname"></label>
       <button class="primary" type="submit">Deltag</button>
     </form>
     <section id="player-controls" class="panel" hidden>

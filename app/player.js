@@ -16,6 +16,7 @@ let code = new URLSearchParams(location.search).get('room')?.toUpperCase() ?? ''
 let slot;
 let game;
 let pendingPhoto;
+let photoVersion = 0;
 let sentRound;
 let sentPressAt = 0;
 
@@ -27,8 +28,8 @@ function renderGame() {
   if (game && !player) caption = 'Værten gør spillerpladserne klar.';
   else if (choice && game.answered.includes(slot)) caption = 'Dit svar er registreret.';
   else if (choice) {
-    caption = 'Vælg dit svar.';
     enabled = game.deadline > Date.now();
+    caption = enabled ? 'Vælg dit svar.' : 'Tiden er gået.';
   } else if (game?.mode === 'buzz' && game.winner) {
     caption = game.winner === slot ? 'Du buzzede først!' : 'En spiller har buzzet.';
   } else if (game?.mode === 'buzz') {
@@ -50,6 +51,7 @@ function renderGame() {
 
 function connect(secret, name) {
   connection?.close();
+  form.querySelector('button').disabled = true;
   connection = roomConnection(code, { type: 'join', secret, name }, message => {
     if (message.type === 'joined') {
       slot = message.slot;
@@ -71,6 +73,13 @@ function connect(secret, name) {
       photoStatus.textContent = message.hasPhoto ? 'Profilbilledet er sendt til værten.' : 'Standardavatar valgt.';
     } else if (['error', 'closed', 'replaced'].includes(message.type)) {
       if (message.type !== 'replaced') sessionStorage.removeItem(`decemberduellen-player:${code}`);
+      photoVersion++;
+      pendingPhoto = undefined;
+      preview.removeAttribute('src');
+      preview.hidden = true;
+      photoStatus.textContent = '';
+      controls.querySelector('details').open = false;
+      game = null;
       controls.hidden = true;
       form.hidden = false;
       form.querySelector('button').disabled = false;
@@ -87,7 +96,6 @@ form.addEventListener('submit', event => {
   event.preventDefault();
   code = codeInput.value.trim().toUpperCase();
   if (!roomCodePattern.test(code)) return;
-  form.querySelector('button').disabled = true;
   connect(sessionStorage.getItem(`decemberduellen-player:${code}`), form.elements.name.value);
 });
 
@@ -105,15 +113,19 @@ buttons.addEventListener('click', event => {
 for (const input of document.querySelectorAll('input[type="file"]')) {
   input.addEventListener('change', async () => {
     if (!input.files[0]) return;
+    const version = ++photoVersion;
     photoStatus.textContent = 'Tilpasser billedet …';
     try {
-      pendingPhoto = await preparePhoto(input.files[0]);
+      const image = await preparePhoto(input.files[0]);
+      if (version !== photoVersion) return;
+      pendingPhoto = image;
       preview.src = pendingPhoto;
       preview.hidden = false;
       removePhoto.hidden = false;
       photoStatus.textContent = connection.send({ type: 'photo', image: pendingPhoto }) ?
         'Sender til værten …' : 'Sender billedet, når du er online igen.';
     } catch {
+      if (version !== photoVersion) return;
       photoStatus.textContent = 'Billedet kunne ikke åbnes. Prøv et andet billede eller tag en ny selfie.';
     }
     input.value = '';
@@ -121,6 +133,7 @@ for (const input of document.querySelectorAll('input[type="file"]')) {
 }
 
 removePhoto.addEventListener('click', () => {
+  photoVersion++;
   pendingPhoto = null;
   preview.removeAttribute('src');
   preview.hidden = true;

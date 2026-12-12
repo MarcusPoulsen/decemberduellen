@@ -666,12 +666,21 @@ fieldset:has(input[name="choice-0"]) {
 
 .tv-center:has(.quiz-choices) {
   gap: clamp(0.25rem, 1vh, 0.85rem);
-  font-size: clamp(1rem, 2.15vw, 2rem);
+  padding-block: 1vh;
+  font-size: clamp(1rem, min(2.15vw, 3.6vh), 2rem);
 }
 
-.tv-center:has(.quiz-choices) h1 { font-size: clamp(1.6rem, 3.5vw, 3.8rem); }
+.tv-center:has(.quiz-choices) h1 { font-size: clamp(1.6rem, min(3.5vw, 6vh), 3.8rem); }
 .tv-center:has(.quiz-choices) .quiz-choices { width: min(100%, 32em); justify-self: center; }
 .tv-center:has(.quiz-choices) .tv-timer { margin: 0; }
+@media (min-aspect-ratio: 4/3) {
+  .tv-center:has(.quiz-choices) .quiz-choices {
+    width: min(86vw, 44em);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .6em;
+  }
+  .tv-center .quiz-choices li { overflow-wrap: anywhere; }
+}
 
 .speed-round-rules {
   display: grid;
@@ -777,7 +786,6 @@ fieldset:has(input[name="choice-0"]) {
   gap: 1.25rem;
   align-items: start;
 }
-.room-invite img { max-width: 100%; }
 .room-invite p { margin: 0 0 .45rem; }
 .room-code { letter-spacing: .12em; }
 #mobile-room { margin-bottom: 1rem; }
@@ -814,3 +822,68 @@ fieldset:has(input[name="choice-0"]) {
 .intro-icon { width: clamp(5rem, 24vh, 12rem); animation: intro-in .4s ease-out both; }
 @keyframes intro-in { from { opacity: 0; transform: scale(.85); } }
 @media (prefers-reduced-motion: reduce) { .intro-icon { animation: none; } }
+
+/* TV lobby */
+.phase-lobby:has(.tv-invite) .tv-scores { display: none; }
+.tv-invite {
+  display: flex;
+  align-items: center;
+  gap: 6vw;
+  text-align: left;
+  font-size: clamp(1.15rem, min(2.4vw, 4vh), 4rem);
+  line-height: 1.4;
+}
+.tv-invite img {
+  width: min(41vw, 62vh);
+  aspect-ratio: 1;
+  image-rendering: pixelated;
+  border-radius: 4%;
+  box-shadow: 0 0 0 .16em var(--gold), 0 .6em 2em #06191266;
+}
+.tv-invite h1 { margin: .15em 0 .28em; font-size: min(7vw, 12vh); }
+.invite-code { margin-top: 1em; }
+.invite-code strong { color: var(--gold); letter-spacing: .09em; font-size: 1.22em; }
+.invite-count { font-size: .85em; margin-top: .35em; }
+@media (orientation: portrait) {
+  .tv-invite { flex-direction: column; text-align: center; }
+  .tv-invite img { width: min(68vw, 42vh); }
+}
+
+/* Mobile buzzer */
+.player-page { overflow-wrap: anywhere; color: var(--green); }
+.player-page h1 { font-size: clamp(1.8rem, 8vw, 2.6rem); }
+.player-page .panel { margin-top: 1rem; border-top: 4px solid var(--red); }
+.player-page .panel > * { margin-top: 0; min-width: 0; }
+.player-page :is(input, button, summary) { min-height: 48px; font-size: 1rem; }
+.player-page summary { cursor: pointer; padding-block: .8rem; }
+.player-page input[name="code"] { letter-spacing: .14em; text-transform: uppercase; }
+#player-status { margin-top: .6rem; line-height: 1.45; font-weight: 600; }
+#player-buttons button { font-size: 1.3rem; }
+#player-buttons .phone-buzz { font-size: 2rem; }
+#player-buttons button:active:enabled { filter: brightness(.8); }
+[data-room-roster] { overflow-wrap: anywhere; }
+
+/* Keep the question and its feedback in view on landscape displays. */
+@media (min-aspect-ratio: 4/3) {
+  .phase-task { padding-block: 4vh; }
+  .phase-task .tv-center { padding-block: 1.5vh; gap: 1.2vh; }
+  .phase-task .tv-center > h1:not(.challenge-prompt) {
+    font-size: clamp(1.6rem, min(5vw, 8vh), 6rem);
+    max-width: 32ch;
+  }
+  .phase-task .tv-center .challenge-prompt {
+    max-width: 60ch;
+    font-size: clamp(1.4rem, min(3vw, 4.7vh), 4rem);
+    line-height: 1.14;
+  }
+  .phase-task .tv-center:has(.quiz-choices) h1,
+  .phase-task .tv-center:has(.buzz-status, .tv-answer, .music-reveal) h1 {
+    font-size: clamp(1.6rem, min(3.5vw, 6vh), 3.8rem);
+  }
+  .phase-task .buzz-status { font-size: clamp(1.3rem, 4vh, 3rem); }
+  .phase-task .tv-scores { margin-bottom: 1vh; }
+  .phase-task .tv-scores .mini-score { padding: .5rem; }
+  .phase-task .tv-scores .entry-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .phase-task .roulette-dial { width: min(45vh, 62vw); }
+  .phase-task .roulette-wheel { font-size: min(2vh, 1.35rem); }
+}

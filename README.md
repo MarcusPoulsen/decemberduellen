@@ -6,9 +6,9 @@ Et dansk julegameshow til julefrokosten eller en aften med familie og venner. Sp
 
 1. Lav dit program under **Rediger program**. Gem opgaverne, og brug **Download program** til at dele den gemte JSON-fil. Åbn **Importér program** på den anden PC for at indlæse filen før showstart.
 2. Åbn **Opsætning** på værtens PC eller Mac. Vælg op til fire hold og otte spillere.
-3. Vælg **Opret lokale** under **Mobilbuzzere**. Spillerne scanner QR-koden med deres iPhone, åbner Safari og indtaster deres navn. De kan tage en selfie, vælge et billede eller bruge en standardavatar. Fordel spillerne på hold, og klik **Gem hold**.
-4. Vælg **Åbn TV-vindue**, flyt vinduet til den anden skærm, og klik **Fuldskærm** og **Aktivér lyd**. Brug samme browser og profil til vært og TV.
-5. Afspil eventuelt introen, og start fra **Afvikling**. Lokalet låses ved showstart. Spillere, der mister forbindelsen, kan vende tilbage til deres plads. Værten kan også låse op under **Opsætning**.
+3. Vælg **Åbn TV-vindue**, flyt vinduet til storskærmen, og klik **Fuldskærm** og **Aktivér lyd**. Brug samme browser og profil til vært og TV.
+4. Vælg **Opret lokale** under **Mobilbuzzere**. Spillerne scanner QR-koden på TV med mobilen og skriver deres navn. De kan tage en selfie, vælge et billede eller bruge en standardavatar. Koden forsvinder, når alle pladser er taget, eller lokalet låses. Fordel spillerne på hold, og klik **Gem hold**.
+5. Afspil eventuelt introen, og start fra **Afvikling**. Lokalet låses ved showstart. Ved afbrudt forbindelse kan spilleren genindlæse samme fane og beholde sin plads. Hold også værtsfanen åben. Værten kan også låse op under **Opsætning**.
 6. Klik **Afslut lokale**, når showet er slut. Det lukker spillelokalet og sletter spillernes selfies. Et lokale udløber automatisk efter 12 timer.
 
 Spillere bruger den røde buzzer i quizzen og vælger mellem fire farver i lynrunden. Ved almindelige buzzerspørgsmål kan værten også klikke på en spiller eller bruge tasterne **1–8**. Værten kan registrere farvesvar manuelt. Ved manuel afvikling uden mobilbuzzer vælges lynrunden i **Opsætning**.
@@ -20,6 +20,21 @@ Program og fremdrift gemmes i værtens browser. Fortsæt via samme adresse og br
 - Kør `npm ci`, `npm test` og `npm run dev`. Test lokaler mod den kørende Worker med `npm run test:rooms`.
 - Kør `npm run deploy` for at udgive realtidstjenesten på Cloudflare. Sæt den udgivne HTTPS-origin i `app/room-config.js`, før GitHub Pages-versionen udgives med mobilbuzzere.
 - En separat HTTPS-testversion, inklusive websiden, kan udgives med `npm run deploy -- --name decemberduellen-iphone-preview`.
+
+### Test af TV og mobil
+
+Kør `npm run dev` på port 8787. Kør derefter disse kommandoer fra projektmappen i en anden terminal. Browsertesten bruger en separat Python-installation og kræver ingen ændringer i appens afhængigheder.
+
+```sh
+python3 -m venv /tmp/decemberduellen-test
+source /tmp/decemberduellen-test/bin/activate
+python -m pip install playwright pillow zxing-cpp
+python -m playwright install webkit
+python tests/lobby.py
+python tests/lobby.py chrome  # Kræver Google Chrome
+```
+
+Testen aflæser QR-koden fra TV-skærmbilleder, afprøver to mobilbuzzere og kontrollerer bl.a. genindlæsning, point og visning med otte spillere. Til en fysisk mobil skal du bruge en adresse, mobilen kan nå. En QR-kode fra localhost peger på mobilen selv.
 
 ## Lydeffekter
 

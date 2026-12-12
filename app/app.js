@@ -8,7 +8,7 @@ import {
   settleRoulette, spinDuration, standings, submitChoice
 } from './show.js?v=mobilbuzzer';
 import { createShowAudio } from './show-audio.js?v=otte-buzzere';
-import { createHostRoom } from './host-room.js';
+import { createHostRoom } from './host-room.js?v=tv-join';
 import { preparePhoto } from './photo.js';
 
 const app = document.querySelector('#app');
@@ -113,7 +113,7 @@ const positions = () => data.elements.flatMap(element => {
   }
   return tasks;
 }).filter(({ element, index, task }) =>
-  scope || !data.keyboardBuzz || (!task.choices && !task.speedRoundIntro) || inProgress(element, index));
+  data.show.mobileRounds || hostRoom?.active || !data.keyboardBuzz || (!task.choices && !task.speedRoundIntro) || inProgress(element, index));
 const positionIndex = position => positions().findIndex(item => item.element === position?.element && item.index === position?.index);
 const positionAt = index => {
   const item = positions()[index];
@@ -158,8 +158,8 @@ function scoreboard(kind, entries, compact = false) {
 
 function setupView(show) {
   if (show.phase !== 'lobby') return `<section class="panel"><h2>Holdene er klar</h2><p>Holdfordelingen er fast under showet. Brug Nulstil show for at oprette nye hold.</p></section>`;
-  const count = show.teams.length || 2;
   const playerCount = hostRoom.active?.capacity ?? (show.players.length || 4);
+  const count = Math.min(show.teams.length || 2, playerCount);
   return `<section class="panel"><h2>Gør holdene klar</h2>
     <form data-form="setup">
       <div class="form-grid">
@@ -170,11 +170,11 @@ function setupView(show) {
       <div class="form-grid player-fields">${playerCounts.map((number, index) => `<fieldset class="player-setup" data-player-card ${number > playerCount ? 'hidden disabled' : ''}>
         <legend>Spiller ${number}</legend>
         <label class="avatar-upload" title="Udskift avatar">${avatar(index)}<span>Skift billede</span><input type="file" accept="image/*" data-avatar="${index}"></label>
-        <label>Spillernavn<input name="player-${index}" value="${html(show.players[index]?.name ?? `Spiller ${number}`)}" required maxlength="40"></label>
+        <label>Spillernavn<input name="player-${index}" value="${html(show.players[index]?.name ?? hostRoom.roster.find(player => player.slot === number)?.name ?? `Spiller ${number}`)}" required maxlength="40"></label>
         <label>Hold<select name="assignment-${index}" data-assignment="${index}"></select></label>
       </fieldset>`).join('')}</div>
       <div class="keyboard-setup">
-        <label class="check"><input name="manual-choice" type="checkbox" ${!data.keyboardBuzz ? 'checked' : ''} ${scope ? 'disabled' : ''}> Spil lynrunden med farvesvar</label>
+        <label class="check"><input name="manual-choice" type="checkbox"> Spil lynrunden med farvesvar</label>
         <p class="muted">Lynrunden er altid med, når du bruger mobilbuzzere. Værten kan også registrere farvesvar manuelt.</p>
       </div>
       <button class="primary" type="submit">Gem hold</button>
@@ -184,6 +184,8 @@ function setupView(show) {
 function restrictRoomCapacity(form) {
   const capacity = hostRoom.active?.capacity;
   form.elements.players.disabled = Boolean(capacity);
+  form.elements['manual-choice'].disabled = Boolean(capacity);
+  form.elements['manual-choice'].checked = Boolean(capacity) || !data.keyboardBuzz;
   for (const option of form.elements.count.options) option.disabled = Boolean(capacity && Number(option.value) > capacity);
 }
 
@@ -192,8 +194,10 @@ function setupFields(form, reset = false) {
   const show = data.show;
   const names = Array.from({ length: count }, (_, index) =>
     form.elements[`team-${index}`]?.value ?? show.teams[index]?.name ?? '');
-  const assignments = Array.from(form.querySelectorAll('[data-assignment]'), (select, index) =>
-    Number(select.value || show.players[index]?.team || (index % count + 1)));
+  const selects = [...form.querySelectorAll('[data-assignment]')];
+  const oldCount = selects[0].options.length;
+  const useDefault = oldCount && oldCount !== count && selects.every((select, index) =>
+    Number(select.value) === index % oldCount + 1);
   if (reset) {
     form.querySelector('#team-fields').innerHTML = names.map((name, index) =>
       `<label>Hold ${index + 1}<input name="team-${index}" value="${html(name)}" placeholder="Holdnavn" required maxlength="40"></label>`).join('');
@@ -201,8 +205,9 @@ function setupFields(form, reset = false) {
   form.querySelectorAll('[data-player-card]').forEach((card, index) => {
     card.hidden = card.disabled = index >= Number(form.elements.players.value);
   });
-  form.querySelectorAll('[data-assignment]').forEach((select, index) => {
-    const selected = String(Math.min(assignments[index], count));
+  selects.forEach((select, index) => {
+    const assignment = useDefault ? null : select.value || show.players[index]?.team;
+    const selected = String(Math.min(assignment || (index % count + 1), count));
     select.innerHTML = names.map((name, team) => option(String(team + 1), name || `Hold ${team + 1}`, selected)).join('');
   });
 }
@@ -426,7 +431,7 @@ function guideView(tvLink) {
       ${button('tab', 'Åbn Rediger program', 'data-tab="editor"')}</li>
       <li><div class="guide-preview guide-teams" aria-hidden="true">
         <span><img src="assets/nisse.svg" alt="">Nisserne</span><span><img src="assets/rensdyr.svg" alt="">Rensdyrene</span>
-      </div><h3>Gør holdene klar</h3><p>Vælg op til 4 hold og 8 spillere i alt. Opret et lokale, hvis spillerne bruger iPhones. Fordel spillerne, og klik <strong>Gem hold</strong>.</p>
+      </div><h3>Gør holdene klar</h3><p>Vælg op til 4 hold og 8 spillere i alt. Hvis I bruger mobilbuzzere, så åbn TV-vinduet, og vælg <strong>Opret lokale</strong>. Spillerne scanner QR-koden på TV og skriver deres navn på mobilen. Fordel spillerne, og klik <strong>Gem hold</strong>.</p>
       ${button('tab', 'Åbn Opsætning', 'data-tab="setup"')}</li>
       <li><div class="guide-preview guide-storage" role="img" aria-label="Spilprogrammet gemmes i browserens lokale lager">
         <strong>Dit program</strong><span aria-hidden="true">↓</span><span>✓ Gemt i browseren</span>
@@ -545,6 +550,21 @@ function rouletteTV(show) {
     </div><p data-roulette-status></p><div data-roulette-bets></div></div>`;
 }
 
+let tvInvite = '';
+function inviteMarkup(invite) {
+  if (!invite) return '';
+  const { code, capacity, online, qr } = invite;
+  return `<section class="tv-invite">
+    <div><p class="eyebrow">Det Store Juleshow 2026</p>
+      <h1>${qr ? 'Spil med' : 'Alle pladser er taget'}</h1>
+      ${qr ? `<p>Scan QR-koden med din mobil,<br>og skriv dit navn.</p>
+        <p class="invite-code">Rumkode <strong>${html(code)}</strong></p>` : ''}
+      <p class="invite-count">${online} af ${capacity} spillere online</p>
+    </div>
+    ${qr ? `<img data-room-qr src="${html(qr)}" alt="Scan for at deltage i rum ${html(code)}">` : ''}
+  </section>`;
+}
+
 let tvFinalStage = '';
 const introDuration = 15_000;
 function introMarkup(show) {
@@ -562,7 +582,7 @@ function tvView() {
   const task = taskAt(show.current);
   const smallScores = show.players.length ? `<footer class="tv-scores">${scoreboard('teams', scores.teams, true)}${scoreboard('players', scores.players, true)}</footer>` : '';
   const tvControl = `<div class="tv-controls">${button('audio', showAudio.enabled ? 'Slå lyd fra' : 'Aktivér lyd')}
-    ${button('fullscreen', 'Fuldskærm')}</div>`;
+    ${document.fullscreenEnabled ? button('fullscreen', 'Fuldskærm') : ''}</div>`;
   tvFinalStage = '';
   const music = show.revealed && element?.type === 'music' ? musicReveal(trackId(task.link)) : null;
   let main;
@@ -590,7 +610,7 @@ function tvView() {
       ${isBuzzerTask(element, task) ? `${buzzStatus(show)}<p class="lock-info" id="tv-locks"></p>` : ''}</div>`;
   }
   app.innerHTML = `<main class="tv-shell phase-${show.phase}">
-    ${tvControl}${main}${show.phase === 'scores' || (show.phase === 'task' && (task.roulette || task.speedRoundIntro)) ? '' : smallScores}
+    ${tvControl}${main}${show.phase === 'scores' || (show.phase === 'task' && (task.roulette || task.speedRoundIntro || task.choices)) ? '' : smallScores}
     ${show.phase === 'task' ? pointPopupMarkup(show) : ''}</main>`;
   app.querySelector('.tv-shell').prepend(winter);
   if (show.phase === 'finale') {
@@ -692,7 +712,7 @@ function tick() {
   }
   const lobby = app.querySelector('#tv-lobby');
   if (lobby) {
-    const markup = introMarkup(show) || '<p class="eyebrow">✦ Glædelig jul ✦</p><h1>Det Store Juleshow 2026</h1><p>Showet starter snart</p>';
+    const markup = introMarkup(show) || tvInvite || '<p class="eyebrow">✦ Glædelig jul ✦</p><h1>Det Store Juleshow 2026</h1><p>Showet starter snart</p>';
     if (markup !== tvFinalStage) {
       lobby.innerHTML = markup;
       tvFinalStage = markup;
@@ -711,8 +731,11 @@ function tick() {
 function startShow() {
   if (!data.show.players.length) return;
   tab = 'control';
-  hostRoom.lock(true);
-  update(() => moveTo(data.show, positionAt(0), { secondsFor }));
+  const started = update(() => {
+    data.show.mobileRounds = Boolean(hostRoom.active);
+    moveTo(data.show, positionAt(0), { secondsFor });
+  });
+  if (started) hostRoom.lock(true);
 }
 
 function pauseTimer(show) {
@@ -885,7 +908,9 @@ const actions = {
   },
   fullscreen: () => {
     if (document.fullscreenElement) document.exitFullscreen();
-    else document.documentElement.requestFullscreen().catch(() => {});
+    else document.documentElement.requestFullscreen().catch(() => {
+      app.querySelector('[data-action="fullscreen"]').textContent = 'Prøv fuldskærm igen';
+    });
   }
 };
 
@@ -1025,7 +1050,7 @@ app.addEventListener('submit', event => {
     tab = 'control';
     notice = 'Holdene er gemt.';
     update(() => {
-      if (!scope) data.keyboardBuzz = !formData.has('manual-choice');
+      if (!hostRoom.active) data.keyboardBuzz = !formData.has('manual-choice');
       Object.assign(data.show, { teams, players });
     });
   }
@@ -1109,16 +1134,30 @@ function syncMobileGame() {
 }
 
 const knownNames = new Map();
+function publishInvite() {
+  if (hostRoom.active && hostRoom.active.code !== scope) return;
+  tvChannel.postMessage({ type: 'invite', scope, invite: hostRoom.invite });
+}
+
 const hostRoom = isTV ? null : createHostRoom({
+  inviteChanged: publishInvite,
   ready(room) {
     if (scope !== room.code) {
       const previous = scope;
+      try {
+        localStorage.setItem(storageKey(room.code), JSON.stringify(data));
+      } catch {
+        hostRoom.close();
+        notice = 'Lokalet kunne ikke gemmes. Frigør plads i browseren, og prøv igen.';
+        app.querySelector('.notice').textContent = notice;
+        return;
+      }
       switchScope(room.code);
-      persist();
       tvChannel.postMessage({ type: 'switch', scope: previous, next: scope });
-      const link = app.querySelector('[data-tv-link]');
-      link.href = `?tv&show=${encodeURIComponent(scope)}`;
-      link.target = `decemberduellen-tv-${scope}`;
+      for (const link of app.querySelectorAll('[data-tv-link]')) {
+        link.href = `?tv&show=${encodeURIComponent(scope)}`;
+        link.target = `decemberduellen-tv-${scope}`;
+      }
     }
     const setup = app.querySelector('[data-form="setup"]');
     if (setup) {
@@ -1127,8 +1166,12 @@ const hostRoom = isTV ? null : createHostRoom({
       setupFields(setup, true);
       restrictRoomCapacity(setup);
     }
+    mobilePhotos.clear();
+    refreshPhotos();
+    tvChannel.postMessage({ type: 'clear-photos', scope });
     sessionStorage.setItem(`decemberduellen-host:${scope}`, room.secret);
-    syncMobileGame();
+    if (tab === 'control') render();
+    else syncMobileGame();
   },
   rosterChanged(players) {
     const form = app.querySelector('[data-form="setup"]');
@@ -1180,10 +1223,15 @@ function effect(name) {
 tvChannel.addEventListener('message', ({ data: message }) => {
   if (message.scope !== scope) return;
   if (isTV && message.type === 'switch') {
+    tvInvite = '';
+    mobilePhotos.clear();
     switchScope(message.next);
     window.name = `decemberduellen-tv-${scope}`;
     data = read();
     render();
+  } else if (isTV && message.type === 'invite') {
+    tvInvite = inviteMarkup(message.invite);
+    tick();
   } else if (isTV && message.type === 'photo') {
     updatePhoto(message.slot, message.image);
   } else if (isTV && message.type === 'clear-photos') {
@@ -1191,12 +1239,22 @@ tvChannel.addEventListener('message', ({ data: message }) => {
     refreshPhotos();
   } else if (isTV && message.type === 'sound') {
     showAudio.effect(message.name);
-  } else if (hostRoom && message.type === 'request-photos') {
+  } else if (hostRoom?.active && message.type === 'request-photos') {
+    publishInvite();
     for (const [index, image] of mobilePhotos) {
       tvChannel.postMessage({ type: 'photo', scope, slot: index + 1, image });
     }
   }
 });
+
+if (!isTV) {
+  window.addEventListener('pagehide', () => {
+    if (hostRoom.active) tvChannel.postMessage({ type: 'invite', scope, invite: null });
+  });
+  window.addEventListener('pageshow', event => {
+    if (event.persisted && hostRoom.active) publishInvite();
+  });
+}
 
 document.body.classList.toggle('audience', isTV);
 render();

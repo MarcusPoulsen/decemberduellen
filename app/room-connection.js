@@ -16,8 +16,11 @@ export function roomConnection(code, hello, receive, status) {
     if (stopped) return;
     socket = new WebSocket(url);
     status('Forbinder …');
-    socket.addEventListener('open', () => socket.send(JSON.stringify(helloMessage)));
+    socket.addEventListener('open', () => {
+      if (!stopped) socket.send(JSON.stringify(helloMessage));
+    });
     socket.addEventListener('message', event => {
+      if (stopped) return;
       const message = JSON.parse(event.data);
       if (message.type === 'ready') {
         attempts = 0;
