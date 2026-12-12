@@ -1,7 +1,7 @@
 import qrcode from './vendor/qrcode.mjs';
 import { roomAvailable, roomConnection } from './room-connection.js';
 
-export function createHostRoom({ ready, rosterChanged, photo, press, closed }) {
+export function createHostRoom({ ready, rosterChanged, photo, press, closed, inviteChanged }) {
   let connection;
   let active;
   let connecting = false;
@@ -23,7 +23,7 @@ export function createHostRoom({ ready, rosterChanged, photo, press, closed }) {
         const image = qrcode(0, 'M');
         image.addData(url.href);
         image.make();
-        qr = image.createDataURL(5, 20);
+        qr = image.createDataURL(12, 48);
         ready(active);
         if (pendingLock !== undefined && connection.send({ type: 'configure', locked: pendingLock })) pendingLock = undefined;
       } else if (message.type === 'roster') {
@@ -31,6 +31,7 @@ export function createHostRoom({ ready, rosterChanged, photo, press, closed }) {
         roster = message.slots;
         locked = message.locked;
         rosterChanged(roster);
+        inviteChanged();
       } else if (message.type === 'photo') {
         photo(message.slot, message.image);
       } else if (message.type === 'press') {
@@ -42,12 +43,14 @@ export function createHostRoom({ ready, rosterChanged, photo, press, closed }) {
         connecting = false;
         roster = [];
         status = message.text ?? (message.type === 'replaced' ? 'Lokalet styres fra en anden fane.' : 'Lokalet er afsluttet.');
+        inviteChanged();
         closed(previous ?? (code === 'new' ? null : { code }));
       }
       repaint();
     }, text => {
       connecting = true;
       status = text;
+      inviteChanged();
       repaint();
     });
   }
@@ -66,25 +69,26 @@ export function createHostRoom({ ready, rosterChanged, photo, press, closed }) {
       return;
     }
     const title = '<h2>Mobilbuzzere</h2>';
+    const lobby = Boolean(document.querySelector('[data-form="setup"]'));
     if (!active) {
-      panel.innerHTML = title + '<p>Brug iPhones som buzzere via Safari.</p>' +
+      panel.innerHTML = title + (lobby
+        ? '<p>Vælg antal spillere nedenfor, og opret et lokale. Åbn TV-vinduet for at vise QR-koden.</p>'
+        : '<p>Opret et lokale, og del linket til spillersiden med spillerne.</p>') +
         '<button type="button" class="primary" data-action="room-create">Opret lokale</button><p data-room-status role="status"></p>';
       panel.querySelector('button').disabled = connecting;
     } else {
       panel.innerHTML = title + `<div class="room-invite">
-        <a data-join-link target="_blank" rel="noopener noreferrer"><img data-room-qr width="160" height="160" alt="Scan for at deltage"></a>
         <div><p>Rumkode <strong class="room-code">${active.code}</strong></p>
         <p><a data-player-link target="_blank" rel="noopener noreferrer">Åbn spillersiden ↗</a></p>
-        <p>${roster.filter(player => player.online).length} af ${active.capacity} online · ${locked ? 'Lukket for nye spillere' : 'Åbent for nye spillere'}</p>
+        <p>${roster.filter(player => player.online).length} af ${active.capacity} online · ${locked ? 'Lukket for nye spillere' :
+          roster.length === active.capacity ? 'Alle pladser er taget' : lobby ? 'Scan QR-koden på TV' : 'Åbent for nye spillere'}</p>
         <ul data-room-roster></ul>
         <div class="actions">
           <button type="button" data-action="room-lock" ${connecting ? 'disabled' : ''}>${locked ? 'Åbn for nye spillere' : 'Lås lokale'}</button>
           <button type="button" data-action="room-close" ${connecting ? 'disabled' : ''}>Afslut lokale</button>
         </div><p data-room-status role="status"></p></div></div>`;
       const url = joinURL().href;
-      panel.querySelector('[data-join-link]').href = url;
       panel.querySelector('[data-player-link]').href = url;
-      panel.querySelector('[data-room-qr]').src = qr;
       for (const player of roster) {
         const line = document.createElement('li');
         line.textContent = `${player.slot}. ${player.name}${player.online ? '' : ' (offline)'}`;
@@ -96,6 +100,11 @@ export function createHostRoom({ ready, rosterChanged, photo, press, closed }) {
 
   return {
     get active() { return active; },
+    get invite() {
+      if (!active || connecting || locked) return null;
+      return { code: active.code, capacity: active.capacity,
+        online: roster.filter(player => player.online).length, qr: roster.length < active.capacity ? qr : null };
+    },
     get roster() { return roster; },
     repaint,
     open(capacity) { connect('new', { type: 'create', capacity }); },
@@ -110,7 +119,7 @@ export function createHostRoom({ ready, rosterChanged, photo, press, closed }) {
       if (!active || !connection.send({ type: 'configure', locked: value })) pendingLock = value;
     },
     close() {
-      if (!active) return true;
+      if (!active) return !connecting;
       return connection.send({ type: 'close' });
     }
   };
